@@ -1,0 +1,1577 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EL CASERO - Sistema POS</title>
+    <style>
+        :root {
+            --header-orange: #ea580c;
+            --top-nav-dark: #0f172a;
+            --blue-btn: #0284c7;
+            --green-badge: #16a34a;
+            --orange-btn: #f97316;
+            --red-badge: #ef4444;
+            --bg-gray: #f8fafc;
+            --border-color: #e2e8f0;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+        body { background-color: var(--bg-gray); font-size: 13px; color: #1e293b; min-height: 100vh; display: flex; flex-direction: column; }
+
+        /* HEADER CON FONDO DESENFOCADO SUTIL */
+        header { background: linear-gradient(135deg, rgba(234, 88, 12, 0.95), rgba(15, 23, 42, 0.95)), url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" opacity="0.05"><text x="10" y="50" font-size="20" fill="white">CASERO</text></svg>'); backdrop-filter: blur(8px); color: white; padding: 12px 18px; font-weight: bold; font-size: 15px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        
+        .main-menu { background-color: var(--top-nav-dark); display: flex; gap: 2px; padding: 0 5px; overflow-x: auto; box-shadow: inset 0 -2px 4px rgba(0,0,0,0.3); }
+        .menu-btn { background: transparent; border: none; color: #94a3b8; padding: 12px 16px; font-size: 12px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 6px; white-space: nowrap; transition: 0.2s; }
+        .menu-btn:hover, .menu-btn.active { color: white; background-color: rgba(255,255,255,0.08); border-bottom: 3px solid var(--orange-btn); }
+
+        .page-title { background: #fff; padding: 8px 18px; border-bottom: 1px solid var(--border-color); font-size: 12px; color: #64748b; font-weight: 600; }
+        .page-title span { color: #0f172a; font-weight: bold; }
+
+        .content-container { padding: 15px; max-width: 1400px; margin: 0 auto; width: 100%; flex: 1; }
+
+        .cobros-grid { display: grid; grid-template-columns: 1fr; gap: 15px; }
+        @media(min-width: 768px) { .cobros-grid { grid-template-columns: 42% 57%; gap: 1.5%; } }
+
+        /* TARJETAS CON EFECTO GLASS DE FONDO SUTIL */
+        .card { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); border: 1px solid var(--border-color); border-radius: 8px; padding: 15px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); position: relative; overflow: hidden; }
+        .card::before { content: "🍗"; position: absolute; right: -20px; bottom: -20px; font-size: 120px; opacity: 0.03; pointer-events: none; }
+
+        .section-header { font-weight: bold; font-size: 14px; margin-bottom: 10px; color: #0f172a; border-bottom: 2px solid var(--border-color); padding-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12px; }
+        th { background-color: #f1f5f9; padding: 9px; border-bottom: 2px solid var(--border-color); color: #475569; font-weight: bold; }
+        td { padding: 9px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
+        tr:hover { background-color: rgba(248, 250, 252, 0.8); }
+
+        .btn-cobrar { background-color: var(--orange-btn); color: white; border: none; padding: 6px 14px; font-weight: bold; border-radius: 4px; cursor: pointer; transition: 0.15s; }
+        .btn-cobrar:hover { background-color: #ea580c; }
+
+        .badge-comprobante { background-color: #3b82f6; color: white; padding: 3px 8px; border-radius: 4px; font-weight: bold; font-size: 10px; display: inline-block; }
+        .badge-efectivo { background-color: #fef08a; color: #854d0e; padding: 3px 8px; border-radius: 4px; font-weight: bold; font-size: 11px; border: 1px solid #fde047; }
+
+        .mesas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; padding: 10px 0; }
+        .mesa-card { height: 100px; border-radius: 8px; color: white; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.08); transition: transform 0.15s, box-shadow 0.15s; }
+        .mesa-card:hover { transform: translateY(-2px); box-shadow: 0 6px 12px rgba(0,0,0,0.12); }
+        .mesa-card.libre { background: linear-gradient(135deg, #0284c7, #0369a1); }
+        .mesa-card.ocupada { background: linear-gradient(135deg, #ef4444, #991b1b); }
+        .mesa-card .num { font-size: 16px; }
+        .mesa-card .estado { font-size: 11px; text-transform: uppercase; opacity: 0.95; background: rgba(0,0,0,0.2); padding: 4px; border-radius: 4px; text-align: center; }
+
+        .caja-container { display: grid; grid-template-columns: 1fr; gap: 15px; }
+        @media(min-width: 768px) { .caja-container { grid-template-columns: 1fr 1fr; } }
+        
+        .caja-box { background: white; border: 1px solid var(--border-color); border-radius: 8px; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.04); }
+        .caja-status-badge { display: inline-block; padding: 6px 14px; border-radius: 6px; font-weight: bold; font-size: 13px; margin-bottom: 15px; }
+        .caja-status-badge.abierta { background-color: #dcfce7; color: #166534; border: 1px solid #4ade80; }
+        .caja-status-badge.cerrada { background-color: #fee2e2; color: #991b1b; border: 1px solid #f87171; }
+        
+        .metric-big { font-size: 28px; font-weight: bold; color: #0f172a; margin: 8px 0; }
+        .btn-caja-accion { width: 100%; padding: 12px; font-weight: bold; border-radius: 6px; border: none; cursor: pointer; color: white; font-size: 13px; margin-top: 10px; transition: 0.2s; }
+        .btn-abrir { background-color: var(--green-badge); }
+        .btn-cerrar { background-color: var(--red-badge); }
+        .btn-imprimir { background-color: var(--blue-btn); }
+
+        .chart-wrapper { display: flex; flex-direction: column; align-items: center; gap: 15px; margin-top: 15px; background: #f8fafc; padding: 15px; border: 1px solid var(--border-color); border-radius: 6px; }
+        @media(min-width: 480px) { .chart-wrapper { flex-direction: row; } }
+        .chart-legend { font-size: 12px; line-height: 1.8; }
+        .legend-item { display: flex; align-items: center; gap: 8px; font-weight: bold; }
+        .color-dot { width: 12px; height: 12px; border-radius: 50%; }
+
+        /* MODAL CON EFECTO DESENFOCADO DE FONDO (BACKDROP BLUR) */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(5px); justify-content: center; align-items: center; z-index: 1000; padding: 10px; }
+        .modal-content { background: white; padding: 18px; border-radius: 10px; width: 100%; max-width: 460px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2); }
+        .modal-content.wide { max-width: 900px; max-height: 90vh; display: flex; flex-direction: column; }
+        .modal-header { font-size: 15px; font-weight: bold; margin-bottom: 12px; color: var(--top-nav-dark); border-bottom: 1px solid var(--border-color); padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+
+        .carta-layout { display: grid; grid-template-columns: 1fr; gap: 15px; flex: 1; overflow: hidden; }
+        @media(min-width: 768px) { .carta-layout { grid-template-columns: 1fr 330px; } }
+        
+        .lista-productos { overflow-y: auto; max-height: 48vh; padding-right: 5px; }
+        .categoria-bloque { margin-bottom: 14px; position: relative; }
+        
+        /* FONDO LEVE CON LOGO EN CADA CATEGORÍA DE LA CARTA */
+        .categoria-bloque::after { content: "EL CASERO"; position: absolute; right: 10px; top: 30px; font-size: 32px; font-weight: 900; color: rgba(249, 115, 22, 0.04); pointer-events: none; z-index: 0; }
+        
+        .categoria-titulo { font-weight: bold; color: var(--orange-btn); border-bottom: 2px solid var(--border-color); padding-bottom: 4px; margin-bottom: 6px; text-transform: uppercase; font-size: 12px; background: #fff7ed; padding-left: 6px; border-radius: 4px; }
+        .item-plato { display: flex; justify-content: space-between; align-items: center; background: #f8fafc; border: 1px solid var(--border-color); padding: 9px 12px; border-radius: 6px; margin-bottom: 5px; cursor: pointer; transition: 0.15s; position: relative; z-index: 1; }
+        .item-plato:hover { background: #fff7ed; border-color: var(--orange-btn); transform: translateX(2px); }
+
+        .comanda-box { background: #f8fafc; border: 1px solid var(--border-color); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; }
+        .comanda-items { overflow-y: auto; max-height: 30vh; }
+        .comanda-row { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding: 7px 0; font-size: 12px; }
+        .qty-btn { width: 26px; height: 26px; border: 1px solid var(--border-color); background: white; font-weight: bold; cursor: pointer; border-radius: 4px; color: var(--top-nav-dark); transition: 0.1s; }
+        .qty-btn:active { background: #cbd5e1; }
+
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; font-weight: bold; margin-bottom: 4px; font-size: 12px; color: #475569; }
+        .form-group select, .form-group input { width: 100%; padding: 9px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 13px; }
+        
+        .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 15px; border-top: 1px solid var(--border-color); padding-top: 10px; }
+        .btn-confirm { background-color: var(--green-badge); color: white; border: none; padding: 9px 16px; font-weight: bold; border-radius: 6px; cursor: pointer; font-size: 13px; }
+        .btn-cancel { background-color: #94a3b8; color: white; border: none; padding: 9px 16px; font-weight: bold; border-radius: 6px; cursor: pointer; font-size: 13px; }
+        .btn-cocina { background-color: #0284c7; color: white; border: none; padding: 5px 10px; font-weight: bold; border-radius: 4px; font-size: 11px; cursor: pointer; margin-right: 5px; }
+
+        @media print {
+            body * { visibility: hidden; }
+            #seccion-caja, #seccion-caja * { visibility: visible; }
+            #seccion-caja { position: absolute; left: 0; top: 0; width: 100%; }
+            .btn-caja-accion, header, .main-menu { display: none !important; }
+        }
+
+        /* Interfaz de presentación EL CASERO */
+        :root {
+            --header-orange:#ea580c; --top-nav-dark:#020617; --blue-btn:#0284c7;
+            --green-badge:#16a34a; --orange-btn:#f97316; --red-badge:#ef4444;
+            --bg-gray:#0b1220; --border-color:#23324d;
+        }
+        body { background:#0b1220; color:#e5edf8; font-size:14px; }
+        header { background:linear-gradient(110deg,#ea580c,#78350f); padding:18px 24px; font-size:18px; }
+        .main-menu { background:#020617; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:0 10px; gap:0; }
+        .menu-btn { justify-content:center; padding:18px 10px; color:#94a3b8; font-size:14px; border-bottom:4px solid transparent; }
+        .menu-btn:hover,.menu-btn.active { color:#fff; background:#111827; border-bottom:4px solid #f97316; }
+        .page-title { background:#0f172a; color:#94a3b8; border-bottom:1px solid #23324d; padding:10px 24px; }
+        .page-title span { color:#f8fafc; }
+        .content-container { max-width:1600px; padding:18px 24px; }
+        .card,.caja-box { background:#111c31; border:1px solid #23324d; border-radius:14px; box-shadow:none; color:#e5edf8; padding:20px; }
+        .card::before { display:none; }
+        .section-header { color:#f1f5f9; border-bottom-color:#2b3b59; font-size:16px; padding-bottom:10px; }
+        th { background:#0b1427; color:#94a3b8; border-bottom-color:#23324d; }
+        td { border-bottom-color:#23324d; }
+        tr:hover { background:#17243b; }
+        .mesas-grid { grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:14px; }
+        .mesa-card { height:130px; border-radius:15px; padding:14px; }
+        .mesa-card.libre { background:linear-gradient(135deg,#0786bd,#0369a1); }
+        .mesa-card.ocupada { background:linear-gradient(135deg,#ef4444,#991b1b); }
+        .mesa-card .num { font-size:17px; }
+        .mesa-card .estado { background:transparent; text-align:left; padding:0; font-size:14px; text-transform:none; }
+        .form-group label { color:#94a3b8; }
+        .form-group select,.form-group input { background:#0b1427; color:#f8fafc; border-color:#23324d; padding:12px; }
+        .metric-big { color:#f8fafc; }
+        .chart-wrapper { background:#0b1427; border-color:#23324d; }
+        .modal-content,.comanda-box { background:#111c31; color:#f8fafc; border-color:#23324d; }
+        .item-plato,.comanda-row,.qty-btn { background:#0b1427; color:#f8fafc; border-color:#23324d; }
+        .categoria-titulo { background:#25170f; }
+        .kitchen-order { background:#0b1427;border:1px solid #23324d;border-radius:10px;padding:16px;margin:10px 0; }
+        .kitchen-order ul { padding:10px 0 10px 22px;line-height:1.8; }
+        @media(max-width:650px) {
+            header { font-size:15px; flex-wrap:wrap; gap:8px; }
+            .main-menu { grid-template-columns:repeat(2,minmax(0,1fr)); }
+            .content-container { padding:12px; }
+        }
+
+        .btn-ver-comprobante {
+            display:inline-flex;align-items:center;justify-content:center;
+            margin-left:8px;width:34px;height:30px;border:1px solid #3b82f6;
+            border-radius:7px;background:#1e3a8a;color:#fff;cursor:pointer;
+            font-size:16px;vertical-align:middle;
+        }
+        .btn-ver-comprobante:hover { background:#2563eb; transform:translateY(-1px); }
+        .receipt-overlay { position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.78);display:flex;align-items:center;justify-content:center;padding:16px; }
+        .receipt-panel { width:min(560px,100%);max-height:90vh;overflow:auto;background:#111c31;color:#e5edf8;border:1px solid #334155;border-radius:14px;padding:22px;box-shadow:0 24px 70px #0008; }
+        .receipt-panel h2 { margin:0 0 8px;font-size:22px;color:#f8fafc; }
+        .receipt-panel .receipt-meta { color:#94a3b8;font-size:13px;line-height:1.7; }
+        .receipt-panel table { width:100%;margin:16px 0;border-collapse:collapse; }
+        .receipt-panel th,.receipt-panel td { padding:9px 7px;border-bottom:1px solid #334155;text-align:left; }
+        .receipt-panel .receipt-total { font-size:18px;font-weight:800;color:#fff; }
+        .receipt-actions { display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:18px; }
+        .receipt-actions button { border:0;border-radius:8px;padding:10px 15px;font-weight:700;cursor:pointer; }
+        .receipt-close { background:#64748b;color:#fff; }.receipt-print { background:#16a34a;color:#fff; }
+        @media print {
+            body.receipt-printing > *:not(#casero-receipt-overlay) { display:none !important; }
+            #casero-receipt-overlay { position:static!important;display:block!important;background:#fff!important;padding:0!important; }
+            .receipt-panel { max-height:none!important;overflow:visible!important;width:100%!important;border:0!important;box-shadow:none!important;background:#fff!important;color:#111!important; }
+            .receipt-panel h2,.receipt-panel .receipt-total { color:#111!important; }
+            .receipt-panel .receipt-meta { color:#333!important; }
+            .receipt-actions,.receipt-close-x { display:none!important; }
+            .receipt-panel th,.receipt-panel td { color:#111!important;border-bottom:1px solid #ccc!important; }
+        }
+
+        /* ===== Reportes de caja: platos más pedidos (%) y ventas por hora ===== */
+        .reporte-full { grid-column: 1 / -1; }
+        .rep-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px; }
+        .rep-sub { color:#94a3b8; font-size:12px; line-height:1.6; }
+        .rep-select { background:#0b1427; color:#f8fafc; border:1px solid #23324d; border-radius:8px; padding:8px 10px; font-size:13px; max-width:100%; }
+        .rep-leyenda { display:flex; gap:16px; flex-wrap:wrap; font-size:12px; color:#94a3b8; margin:4px 0 8px; }
+        .rep-leyenda i { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+        .plato-row { display:grid; grid-template-columns:minmax(110px,230px) 1fr 92px; gap:10px; align-items:center; margin:7px 0; font-size:13px; }
+        .plato-name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .plato-track { background:#0b1427; border:1px solid #23324d; border-radius:6px; height:18px; overflow:hidden; display:flex; }
+        .seg-cobrado { background:#f97316; }
+        .seg-mesa { background:#fbbf24; }
+        .seg-otros { background:#64748b; }
+        .plato-pct { text-align:right; font-weight:800; white-space:nowrap; }
+        .plato-pct small { color:#94a3b8; font-weight:600; margin-left:4px; }
+        .rep-vacio { text-align:center; color:#94a3b8; padding:22px 10px; }
+        .venta-chart { display:flex; align-items:flex-end; gap:8px; height:210px; padding:6px 4px 0; border-bottom:1px solid #2b3b59; }
+        .venta-col { flex:1; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; }
+        .venta-val { font-size:11px; font-weight:700; margin-bottom:4px; white-space:nowrap; }
+        .venta-bar { width:100%; max-width:60px; background:linear-gradient(180deg,#22c55e,#15803d); border-radius:6px 6px 0 0; min-height:2px; }
+        .venta-bar.pico { background:linear-gradient(180deg,#f97316,#c2410c); }
+        .venta-hora { font-size:11px; color:#94a3b8; margin-top:6px; padding-bottom:4px; }
+        @media(max-width:650px) {
+            .plato-row { grid-template-columns:96px 1fr 78px; gap:6px; font-size:12px; }
+            .venta-val { font-size:9px; }
+        }
+        @media print {
+            * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+            #seccion-caja .caja-box { background:#fff !important; color:#111 !important; border-color:#ccc !important; }
+            #seccion-caja .section-header, #seccion-caja .metric-big, #seccion-caja .plato-pct, #seccion-caja .venta-val, #seccion-caja .legend-item { color:#111 !important; }
+            #seccion-caja .rep-sub, #seccion-caja .rep-leyenda, #seccion-caja .venta-hora, #seccion-caja .plato-pct small { color:#444 !important; }
+            #seccion-caja .chart-wrapper, #seccion-caja .plato-track { background:#f1f5f9 !important; border-color:#cbd5e1 !important; }
+            #seccion-caja .rep-select, #seccion-caja .form-group { display:none !important; }
+            #seccion-caja .caja-box, #seccion-caja .plato-row, #seccion-caja .venta-chart { break-inside:avoid; }
+        }
+
+        .rep-tabs { display:flex; gap:6px; margin:6px 0 10px; }
+        .rep-tabs button { flex:1; padding:10px; border:1px solid #23324d; background:#0b1427; color:#94a3b8; border-radius:8px; font-weight:700; cursor:pointer; }
+        .rep-tabs button.on { background:#f97316; border-color:#f97316; color:#fff; }
+        .rep-nav { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
+        .rep-nav b { text-transform:capitalize; text-align:center; flex:1; }
+        .btn-mini { background:#0b1427; color:#e5edf8; border:1px solid #23324d; border-radius:8px; padding:7px 12px; cursor:pointer; font-weight:700; }
+        .rep-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; margin-bottom:14px; }
+        .kpi { background:#0b1427; border:1px solid #23324d; border-radius:10px; padding:10px; }
+        .kpi small { display:block; color:#94a3b8; font-size:11px; }
+        .kpi b { font-size:18px; }
+        .rep-titulo2 { font-weight:800; margin:16px 0 8px; font-size:14px; }
+        .svgt { fill:#94a3b8; font-size:11px; }
+        .cierre-dia { color:#94a3b8; font-size:12px; font-weight:800; text-transform:capitalize; margin:12px 0 4px; }
+        .cierre-fila { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:#0b1427; border:1px solid #23324d; border-radius:10px; padding:10px; margin-bottom:6px; font-size:13px; }
+        @media print { #seccion-caja .svgt { fill:#444 !important; } #seccion-caja .kpi, #seccion-caja .cierre-fila { background:#fff !important; border-color:#ccc !important; } #seccion-caja .kpi b { color:#111 !important; } #seccion-caja .btn-mini, #seccion-caja .rep-tabs, #seccion-caja .rep-nav button { display:none !important; } }
+
+        .chart-scroll { overflow-x:auto; }
+        .chart-scroll svg { min-width:600px; width:100%; height:auto; display:block; }
+        .rep-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:12px; }
+        .panel { background:#0b1427; border:1px solid #23324d; border-radius:12px; padding:12px; }
+        .panel h4 { font-size:13px; margin-bottom:10px; }
+        .panel-flex { display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+        .leg { display:flex; align-items:center; gap:6px; font-size:12px; margin:4px 0; }
+        .leg i { width:10px; height:10px; border-radius:3px; flex:none; }
+        .leg small { color:#94a3b8; margin-left:auto; padding-left:8px; }
+        .svgc { fill:#f1f5f9; }
+        .kpi .up { color:#22c55e; } .kpi .down { color:#ef4444; }
+        .plato-row { grid-template-columns:minmax(110px,230px) 1fr 160px; }
+        @media(max-width:650px) { .plato-row { grid-template-columns:96px 1fr 118px; } }
+        @media print { #seccion-caja .svgc { fill:#111 !important; } #seccion-caja .panel { background:#fff !important; border-color:#ccc !important; } #seccion-caja .leg { color:#111 !important; } }
+
+        .chart-scroll { max-width:1000px; }
+        .dia-head { display:flex; gap:22px; align-items:flex-end; flex-wrap:wrap; margin:2px 0 8px; }
+        .dia-head small { display:block; color:#94a3b8; font-size:11px; }
+        .dia-head b { font-size:26px; line-height:1.1; }
+        .chip { display:inline-block; padding:3px 9px; border-radius:999px; font-size:12px; font-weight:800; background:#1c2a44; }
+        .chip.up { color:#22c55e; } .chip.down { color:#ef4444; }
+        .pt { transition:r .15s; cursor:pointer; } .pt:hover { r:5; }
+        .print-grid h4 { margin:6px 0; font-size:13px; }
+        .print-grid table { margin-bottom:10px; }
+        @page { margin:8mm; }
+        @media print {
+            body.receipt-printing * { visibility:visible !important; }
+            .receipt-panel { font-size:10px !important; }
+            .receipt-panel h2 { font-size:15px !important; margin:0 0 4px !important; }
+            .receipt-panel .receipt-meta { font-size:10px !important; line-height:1.5 !important; }
+            .receipt-panel .receipt-total { font-size:15px !important; margin:6px 0 !important; }
+            .receipt-panel table { font-size:9.5px !important; width:100%; margin:0 !important; }
+            .receipt-panel th, .receipt-panel td { padding:2px 4px !important; }
+            .print-grid { display:grid; grid-template-columns:1fr 1.5fr; gap:12px; align-items:start; }
+            .print-grid h4 { color:#111 !important; margin:2px 0 4px !important; }
+        }
+
+        #casero-print { display:none; color:#111; background:#fff; font:10px/1.35 Arial, Helvetica, sans-serif; }
+        #casero-print .p-head { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:2px solid #ea580c; padding-bottom:5px; margin-bottom:7px; }
+        #casero-print h1 { font-size:17px; margin:0; } #casero-print .p-sub { color:#475569; font-size:9px; text-align:right; }
+        #casero-print .p-kpis { display:grid; grid-template-columns:repeat(6,1fr); gap:5px; margin-bottom:7px; }
+        #casero-print .p-kpi { border:1px solid #cbd5e1; border-radius:5px; padding:4px 6px; }
+        #casero-print .p-kpi small { display:block; color:#475569; font-size:8px; } #casero-print .p-kpi b { font-size:12px; }
+        #casero-print .p-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:7px; }
+        #casero-print .p-box { border:1px solid #cbd5e1; border-radius:5px; padding:5px 7px; margin-bottom:7px; }
+        #casero-print .p-grid .p-box { margin-bottom:0; }
+        #casero-print h3 { font-size:9.5px; margin:0 0 4px; text-transform:uppercase; color:#334155; letter-spacing:.3px; }
+        #casero-print table { width:100%; border-collapse:collapse; font-size:8.5px; }
+        #casero-print th { text-align:left; background:#f1f5f9; border-bottom:1px solid #94a3b8; padding:2px 3px; }
+        #casero-print td { padding:1.5px 3px; border-bottom:1px solid #e2e8f0; }
+        #casero-print .r { text-align:right; } #casero-print tr.tot td { font-weight:800; border-top:1px solid #111; }
+        #casero-print .p-bar { display:inline-block; height:6px; background:#f97316; border-radius:3px; vertical-align:middle; margin-right:4px; }
+        #casero-print svg { width:100%; height:auto; max-height:170px; display:block; }
+        #casero-print .svgt { fill:#555; } #casero-print .svgc { fill:#111; }
+        #casero-print .p-firmas { display:flex; justify-content:space-around; margin-top:26px; }
+        #casero-print .p-firmas div { border-top:1px solid #111; width:34%; text-align:center; padding-top:3px; font-size:9px; }
+        #casero-print .p-2t { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+        @media print {
+            html, body { background:#fff !important; color:#111 !important; }
+            body.imprimiendo > *:not(#casero-print) { display:none !important; }
+            body.imprimiendo #casero-print { display:block !important; }
+            body.imprimiendo #casero-print * { visibility:visible !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div>🍗 EL CASERO · POS</div>
+        <div style="font-size: 12px; opacity: 0.95;" id="reloj">--:--:--</div>
+    </header>
+
+    <div class="main-menu">
+        <button class="menu-btn active" id="btn-pedidos" onclick="mostrarSeccion('pedidos')">🍽️ Salón</button>
+        <button class="menu-btn" id="btn-cocina" onclick="mostrarSeccion('cocina')">🍳 Cocina</button>
+        <button class="menu-btn" id="btn-cobros" onclick="mostrarSeccion('cobros')">💳 Cobros</button>
+        <button class="menu-btn" id="btn-caja" onclick="mostrarSeccion('caja')">📥 Turno y reportes</button>
+    </div>
+
+    <div class="page-title">Módulo Actual > <span id="breadcrumb-text">Control de Cobros y Ventas</span> · <span id="estado-conexion" style="color:#64748b;">Conectando…</span></div>
+
+    <div class="content-container">
+        <!-- COBROS -->
+        <div id="seccion-cobros" class="cobros-grid" style="display:none;">
+            <div class="card">
+                <div class="section-header">Pendientes de Cobro (Salón)</div>
+                <table>
+                    <thead><tr><th>Mesa</th><th>Mozo</th><th>Total</th><th>Acción</th></tr></thead>
+                    <tbody id="tabla-pendientes"></tbody>
+                </table>
+            </div>
+            <div class="card" style="margin-top:10px;">
+                <div class="section-header">📜 Comprobantes del turno actual</div>
+                <table>
+                    <thead><tr><th>Mesa</th><th>Nro.</th><th>Tipo</th><th>Pago / Total</th></tr></thead>
+                    <tbody id="tabla-historico"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- PEDIDOS / MESAS -->
+        <div id="seccion-pedidos" class="card">
+            <div class="section-header">Salón - Mapa de Mesas (Toma de Pedidos Rápida)</div>
+            <p style="font-size: 12px; color: #64748b; margin-bottom: 8px;">Toca cualquier mesa para registrar o modificar platos de la comanda:</p>
+            <div class="mesas-grid" id="grid-mesas"></div>
+        </div>
+
+        <!-- COCINA -->
+        <div id="seccion-cocina" class="card" style="display:none;">
+            <div class="section-header">🍳 Pedidos en cocina</div>
+            <p style="color:#94a3b8;margin-bottom:12px;">Pedidos activos enviados desde el salón.</p>
+            <div id="lista-cocina"></div>
+        </div>
+
+        <!-- CAJA -->
+        <div id="seccion-caja" class="caja-container" style="display: none;">
+            <div class="caja-box">
+                <div class="section-header">Control de Caja y Turno</div>
+                <div id="caja-badge" class="caja-status-badge cerrada">Caja Cerrada</div>
+                <div class="form-group">
+                    <label>Monto Inicial de Caja (S/):</label>
+                    <input type="number" id="input-monto-inicial" value="0.00" step="1.00">
+                </div>
+                <button id="btn-estado-caja" class="btn-caja-accion btn-abrir" onclick="toggleEstadoCaja()">Abrir Turno de Caja</button>
+                <button class="btn-caja-accion btn-imprimir" onclick="imprimirCierreActual()">🖨️ Imprimir Cierre de Ventas del Día</button>
+            </div>
+            <div class="caja-box" style="margin-top:10px;">
+                <div class="section-header">Resumen Financiero y Gráfico 2D</div>
+                <div style="font-size: 12px; color: #64748b; font-weight: bold;">TOTAL RECAUDADO:</div>
+                <div class="metric-big" id="caja-total-ventas">S/ 0.00</div>
+                <div class="chart-wrapper">
+                    <canvas id="graficoCanvas" width="110" height="110"></canvas>
+                    <div class="chart-legend">
+                        <div class="legend-item"><div class="color-dot" style="background:#16a34a;"></div> Efectivo: <span id="monto-efectivo">S/ 0.00</span></div>
+                        <div class="legend-item"><div class="color-dot" style="background:#9333ea;"></div> Yape/Plin: <span id="monto-yape">S/ 0.00</span></div>
+                        <div class="legend-item"><div class="color-dot" style="background:#0284c7;"></div> Tarjeta: <span id="monto-tarjeta">S/ 0.00</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- REPORTES POR DÍA / SEMANA / MES -->
+            <div class="caja-box reporte-full">
+                <div class="section-header">📊 Reportes</div>
+                <div class="rep-tabs">
+                    <button id="rtab-dia" onclick="setRepVista('dia')">Día</button>
+                    <button id="rtab-semana" onclick="setRepVista('semana')">Semana</button>
+                    <button id="rtab-mes" onclick="setRepVista('mes')">Mes</button>
+                </div>
+                <div class="rep-nav">
+                    <button class="btn-mini" onclick="repMover(-1)">◀</button>
+                    <b id="rep-titulo">—</b>
+                    <button class="btn-mini" onclick="repMover(1)">▶</button>
+                    <button class="btn-mini" onclick="repHoy()">Hoy</button>
+                    <button class="btn-mini" onclick="exportarCSV()" title="Descargar ventas del período">⬇ CSV</button>
+                </div>
+                <div class="rep-kpis" id="rep-kpis"></div>
+                <div class="rep-titulo2" id="rep-graf-titulo">📈 Ventas</div>
+                <div id="grafico-ventas"></div>
+                <div class="rep-titulo2">🧩 Desglose del período</div>
+                <div class="rep-grid" id="rep-paneles"></div>
+                <div class="rep-titulo2">🍗 Platos más pedidos (% del total)</div>
+                <div class="rep-head">
+                    <div class="rep-sub" id="platos-resumen">—</div>
+                    <select class="rep-select" id="filtro-categoria-platos" onchange="renderReportesCaja()" aria-label="Filtrar por categoría"></select>
+                </div>
+                <div class="rep-leyenda">
+                    <span><i style="background:#f97316"></i>Cobrados</span>
+                    <span id="leyenda-mesa"><i style="background:#fbbf24"></i>En mesa (sin cobrar)</span>
+                </div>
+                <div id="grafico-platos"></div>
+                <div class="rep-sub" id="platos-nota" style="margin-top:8px;"></div>
+            </div>
+
+            <!-- REGISTRO DE CIERRES -->
+            <div class="caja-box reporte-full">
+                <div class="section-header">🗂️ Registro de cierres de caja</div>
+                <div id="lista-cierres"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CARTA AMPLIADA CON LOGO DESENFOCADO -->
+    <div class="modal" id="modal-carta">
+        <div class="modal-content wide">
+            <div class="modal-header">
+                <span id="modal-carta-titulo">Tomar Pedido</span>
+                <button onclick="cerrarModal('modal-carta')" style="background:none;border:none;font-size:20px;cursor:pointer;color:#64748b;">&times;</button>
+            </div>
+            <div class="carta-layout">
+                <div class="lista-productos" id="contenedor-carta-items"></div>
+                <div class="comanda-box">
+                    <div>
+                        <div style="font-weight:bold; font-size:12px; margin-bottom:6px; border-bottom:1px solid var(--border-color); padding-bottom:4px; display:flex; justify-content:space-between;">
+                            <span>Comanda Actual:</span>
+                            <span id="comanda-mesa-label" style="color:var(--orange-btn);"></span>
+                        </div>
+                        <div class="comanda-items" id="contenedor-comanda-items"></div>
+                    </div>
+                    <div>
+                        <div style="font-weight: bold; margin-top: 8px; display:flex; justify-content:space-between; font-size:15px; color:var(--orange-btn); border-top:2px solid var(--border-color); padding-top:6px;">
+                            <span>Total:</span> <span id="comanda-total">S/ 0.00</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" onclick="cerrarModal('modal-carta')">Cancelar</button>
+                <button class="btn-confirm" onclick="guardarYEnviarPedidoMozo()">Enviar a Caja 🚀</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL COBRO -->
+    <div class="modal" id="modal-cobrar">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span>Procesar Pago y Comprobante</span>
+                <button onclick="cerrarModal('modal-cobrar')" style="background:none;border:none;font-size:20px;cursor:pointer;color:#64748b;">&times;</button>
+            </div>
+            <p id="modal-info-mesa" style="font-weight: bold; margin-bottom: 10px; color:var(--orange-btn);"></p>
+            <div class="form-group">
+                <label>Forma de Pago:</label>
+                <select id="select-medio-pago" onchange="cambiarMedioPago()">
+                    <option value="Efectivo">💵 Efectivo</option>
+                    <option value="Yape/Plin">📲 Yape / Plin</option>
+                    <option value="Tarjeta">💳 Tarjeta</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Tipo de Comprobante:</label>
+                <select id="select-tipo-comprobante" onchange="cambiarTipoComprobante()">
+                    <option value="Nota de Venta">📄 Nota de Venta</option>
+                    <option value="Boleta de Venta">🧾 Boleta de Venta (DNI)</option>
+                    <option value="Factura">📑 Factura (RUC)</option>
+                </select>
+            </div>
+            <div class="form-group" id="grupo-doc-cliente" style="display: none;">
+                <label id="label-doc-cliente">Nro. Documento:</label>
+                <input type="text" id="input-doc-cliente" placeholder="Ingrese número">
+            </div>
+            <div class="form-group">
+                <label>Total a pagar (S/):</label>
+                <input type="text" id="modal-total" readonly style="background:#0b1427;color:#f8fafc;font-weight:bold;">
+            </div>
+            <div class="form-group" id="grupo-monto-recibido">
+                <label for="monto-recibido">¿Con cuánto paga el cliente? (S/)</label>
+                <input type="number" id="monto-recibido" min="0" step="0.10" placeholder="Ingrese el monto recibido" oninput="calcularVuelto()" style="background:#0b1427;color:#f8fafc;">
+            </div>
+            <div class="form-group" id="grupo-vuelto">
+                <label>Vuelto para el cliente:</label>
+                <div id="monto-vuelto" style="font-size:22px;font-weight:800;color:#22c55e;padding:12px 14px;background:#0b1427;border:1px solid #23324d;border-radius:8px;">S/ 0.00</div>
+                <small id="mensaje-pago" style="display:block;margin-top:6px;color:#fbbf24;"></small>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" onclick="cerrarModal('modal-cobrar')">Cancelar</button>
+                <button class="btn-confirm" onclick="confirmarCobroCaja()">Cobrar e Imprimir ✔️</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+    <script>
+        const CARTA = {
+            "Pollos a la Brasa": [
+                { id: "p1", nombre: "1/8 Pollo a la Brasa", precio: 11.00 },
+                { id: "p2", nombre: "1/4 Pollo a la Brasa", precio: 21.00 },
+                { id: "p3", nombre: "1/2 Pollo a la Brasa", precio: 44.00 },
+                { id: "p4", nombre: "Pollo entero a la brasa", precio: 80.00 }
+            ],
+            "Chaufas y Aeropuertos": [
+                { id: "c1", nombre: "Chaufa de pollo", precio: 10.00 },
+                { id: "c2", nombre: "Chaufa de carne", precio: 10.00 },
+                { id: "c3", nombre: "Chaufa de chancho", precio: 11.00 },
+                { id: "c4", nombre: "Chaufa mixto", precio: 11.00 },
+                { id: "c5", nombre: "Aeropuerto de pollo", precio: 11.00 },
+                { id: "c6", nombre: "Aeropuerto de chancho", precio: 11.00 },
+                { id: "c7", nombre: "Aeropuerto de carne", precio: 11.00 },
+                { id: "c8", nombre: "Aeropuerto mixto", precio: 12.00 },
+                { id: "c9", nombre: "Chaufa con tortilla", precio: 13.00 },
+                { id: "c10", nombre: "Aeropuerto con tortilla", precio: 14.00 },
+                { id: "c11", nombre: "Aeropuerto con octavo de pollo a la brasa", precio: 15.00 },
+                { id: "c12", nombre: "Chaufa triple", precio: 15.00 },
+                { id: "c13", nombre: "Chaufa con brasa", precio: 11.00 },
+                { id: "c14", nombre: "Chaufa de verduras", precio: 12.00 },
+                { id: "c15", nombre: "Chaufa con lomo saltado", precio: 10.00 },
+                { id: "c16", nombre: "Arroz chaufa con tallarín saltado", precio: 11.00 },
+                { id: "c17", nombre: "Tallarín saltado de carne", precio: 10.00 },
+                { id: "c18", nombre: "Tallarín saltado de pollo", precio: 13.00 },
+                { id: "c19", nombre: "Tallarín saltado de carne y pollo", precio: 13.00 },
+                { id: "c20", nombre: "Arroz chaufa con lomo saltado más octavo de pollo", precio: 14.00 },
+                { id: "c21", nombre: "Triple de carne", precio: 12.00 },
+                { id: "c22", nombre: "Bistec montado", precio: 15.00 },
+                { id: "c23", nombre: "Chicharrón de pollo", precio: 14.00 }
+            ],
+            "Sopas y Caldos": [
+                { id: "s1", nombre: "Aguadito especial", precio: 4.00 }
+            ],
+            "Bebidas": [
+                { id: "b1", nombre: "Jarra de chicha", precio: 7.00 },
+                { id: "b2", nombre: "Vaso de chicha", precio: 1.00 },
+                { id: "b3", nombre: "Gaseosa personal 225 ml", precio: 2.50 },
+                { id: "b4", nombre: "Gaseosa gordita Inca Kola", precio: 4.00 },
+                { id: "b5", nombre: "Gaseosa de 1 litro Coca-Cola o Inca Kola", precio: 6.00 },
+                { id: "b6", nombre: "Gaseosa de 2.5 litros", precio: 13.00 }
+            ],
+            "Guarniciones y Extras": [
+                { id: "e1", nombre: "Porción de papa", precio: 6.00 },
+                { id: "e2", nombre: "Porción de arroz chaufa", precio: 6.00 },
+                { id: "e3", nombre: "Porción de ensalada", precio: 2.00 }
+            ]
+        };
+
+        const CATEGORIA_POR_NOMBRE = {};
+        Object.entries(CARTA).forEach(([cat, platos]) => platos.forEach(p => { CATEGORIA_POR_NOMBRE[p.nombre] = cat; }));
+
+        // Modo de presentación: permite tomar pedidos sin abrir un turno previamente.
+        let cajaAbierta = true;
+        let mesaEnEdicion = null;
+        let comandaTemporal = [];
+        let pedidoACobrar = null;
+
+        // ===== Datos compartidos en Supabase (mozos y caja ven lo mismo en tiempo real) =====
+        const SUPABASE_URL = 'https://gqcqoaxdcjahvxmgogdr.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_o2q4_0HhQ_fPS90KIdVmSw_J_1hmk-A';
+        let sb = null;
+        try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); }
+        catch (error) { console.error('No se pudo iniciar Supabase:', error); }
+
+        // Copia en memoria de los datos; las lecturas siguen siendo instantáneas
+        const C = { pedidos: [], historico: [], cierres: [], estado: {} };
+        const TABLAS = {
+            casero_pedidos_activos: { t: 'pedidos_activos', pk: 'id', lista: 'pedidos',
+                fila: o => ({ id: o.id, mesa: o.mesa, data: o, updated_at: new Date().toISOString() }) },
+            casero_historico: { t: 'historico', pk: 'numero', lista: 'historico',
+                fila: o => ({ numero: o.numero, data: o }) },
+            casero_cierres: { t: 'cierres', pk: 'id', lista: 'cierres',
+                fila: o => ({ id: o.id, data: o }) }
+        };
+        const ESTADO_CLAVES = { casero_turno: 'turno', casero_caja_abierta: 'caja_abierta', casero_correlativo: 'correlativo' };
+        let cola = [], enviando = false, reintentoPendiente = false, versionLocal = 0, appIniciada = false;
+
+        function setConexion(ok) {
+            const el = document.getElementById('estado-conexion');
+            if (!el) return;
+            el.innerText = ok ? '🟢 En línea · datos compartidos' : '🔴 Sin conexión · reintentando…';
+            el.style.color = ok ? '#15803d' : '#b91c1c';
+        }
+
+        function ordenar() {
+            C.pedidos.sort((a, b) => a.id - b.id);
+            C.historico.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+            C.cierres.sort((a, b) => a.id - b.id);
+        }
+
+        // Lecturas y escrituras con la misma interfaz de antes
+        function leerLocal(clave) {
+            const t = TABLAS[clave];
+            if (t) return JSON.stringify(C[t.lista]);
+            const e = ESTADO_CLAVES[clave];
+            if (e) return (e in C.estado) ? JSON.stringify(C.estado[e]) : null;
+            return null;
+        }
+        function escribirLocal(clave, valor) {
+            versionLocal++;
+            const t = TABLAS[clave];
+            if (t) {
+                let nuevo;
+                try { nuevo = JSON.parse(valor); } catch (error) { return; }
+                if (!Array.isArray(nuevo)) return;
+                const viejo = new Map(C[t.lista].map(o => [String(o[t.pk]), JSON.stringify(o)]));
+                const vistos = new Set();
+                const up = [];
+                nuevo.forEach(o => {
+                    const k = String(o[t.pk]);
+                    vistos.add(k);
+                    if (viejo.get(k) !== JSON.stringify(o)) up.push(t.fila(o));
+                });
+                const del = C[t.lista].filter(o => !vistos.has(String(o[t.pk]))).map(o => o[t.pk]);
+                C[t.lista] = nuevo;
+                if (up.length || del.length) encolar({ t: t.t, pk: t.pk, up, del });
+                return;
+            }
+            const e = ESTADO_CLAVES[clave];
+            if (e) {
+                let v;
+                try { v = JSON.parse(valor); } catch (error) { return; }
+                C.estado[e] = v;
+                encolar({ estado: { clave: e, valor: v, updated_at: new Date().toISOString() } });
+            }
+        }
+
+        // Cola de envío: se guarda en orden y se reintenta si falla el internet
+        function encolar(op) { cola.push(op); enviar(); }
+        async function enviar() {
+            if (enviando || !sb) return;
+            enviando = true;
+            try {
+                while (cola.length) {
+                    const op = cola[0];
+                    if (op.estado) {
+                        const { error } = await sb.from('estado').upsert(op.estado);
+                        if (error) throw error;
+                    } else {
+                        if (op.up && op.up.length) {
+                            const { error } = await sb.from(op.t).upsert(op.up);
+                            if (error) throw error;
+                        }
+                        if (op.del && op.del.length) {
+                            const { error } = await sb.from(op.t).delete().in(op.pk, op.del);
+                            if (error) throw error;
+                        }
+                    }
+                    cola.shift();
+                }
+                setConexion(true);
+            } catch (error) {
+                console.error('Error al guardar en Supabase:', (error && (error.message || JSON.stringify(error))) || error);
+                setConexion(false);
+                if (!reintentoPendiente) {
+                    reintentoPendiente = true;
+                    setTimeout(() => { reintentoPendiente = false; enviar(); }, 4000);
+                }
+            } finally {
+                enviando = false;
+            }
+        }
+
+        function obtenerPedidosActivos() {
+            try { return JSON.parse(leerLocal('casero_pedidos_activos') || '[]'); }
+            catch (error) { return []; }
+        }
+        function guardarPedidosActivos(p) { escribirLocal('casero_pedidos_activos', JSON.stringify(p)); }
+        function obtenerHistorico() {
+            try { return JSON.parse(leerLocal('casero_historico') || '[]'); }
+            catch (error) { return []; }
+        }
+        function guardarHistorico(h) { escribirLocal('casero_historico', JSON.stringify(h)); }
+
+        // Descarga todo desde Supabase. Devuelve true si hubo conexión.
+        async function cargarTodo() {
+            if (!sb) return false;
+            const v0 = versionLocal;
+            try {
+                const [p, h, c, e] = await Promise.all([
+                    sb.from('pedidos_activos').select('data').limit(5000),
+                    sb.from('historico').select('data').limit(5000),
+                    sb.from('cierres').select('data').limit(5000),
+                    sb.from('estado').select('clave,valor')
+                ]);
+                for (const r of [p, h, c, e]) if (r.error) throw r.error;
+                setConexion(true);
+                // Si hubo cambios locales mientras se descargaba, se descarta para no pisarlos
+                if (v0 !== versionLocal || cola.length || enviando) return true;
+                const antes = JSON.stringify(C);
+                C.pedidos = p.data.map(r => r.data);
+                C.historico = h.data.map(r => r.data);
+                C.cierres = c.data.map(r => r.data);
+                C.estado = {};
+                e.data.forEach(r => { C.estado[r.clave] = r.valor; });
+                ordenar();
+                if (appIniciada && JSON.stringify(C) !== antes) refrescarVistas();
+                return true;
+            } catch (error) {
+                console.error('Error al leer de Supabase:', (error && (error.message || JSON.stringify(error))) || error);
+                setConexion(false);
+                return false;
+            }
+        }
+
+        // Actualiza la pantalla cuando otro dispositivo cambia algo
+        function refrescarVistas() {
+            const v = C.estado.caja_abierta;
+            if (v !== undefined && v !== null) cajaAbierta = (v === true || v === 'true');
+            const visible = id => { const el = document.getElementById(id); return el && el.style.display !== 'none'; };
+            if (visible('seccion-cobros')) renderTablaCobros();
+            if (visible('seccion-pedidos')) renderMesas();
+            if (visible('seccion-cocina')) renderCocina();
+            if (visible('seccion-caja')) actualizarCajaView();
+        }
+
+        function aplicarCambioTabla(clave, payload) {
+            const t = TABLAS[clave];
+            if (payload.eventType === 'DELETE') {
+                const k = payload.old ? payload.old[t.pk] : undefined;
+                if (k === undefined) return;
+                C[t.lista] = C[t.lista].filter(o => String(o[t.pk]) !== String(k));
+            } else {
+                const o = payload.new ? payload.new.data : null;
+                if (!o) return;
+                const i = C[t.lista].findIndex(x => String(x[t.pk]) === String(o[t.pk]));
+                if (i >= 0) C[t.lista][i] = o; else C[t.lista].push(o);
+            }
+            ordenar();
+        }
+
+        function suscribirTiempoReal() {
+            if (!sb) return;
+            const canal = sb.channel('casero-pos');
+            [['pedidos_activos', 'casero_pedidos_activos'], ['historico', 'casero_historico'], ['cierres', 'casero_cierres']].forEach(([tabla, clave]) => {
+                canal.on('postgres_changes', { event: '*', schema: 'public', table: tabla }, payload => {
+                    aplicarCambioTabla(clave, payload);
+                    refrescarVistas();
+                });
+            });
+            canal.on('postgres_changes', { event: '*', schema: 'public', table: 'estado' }, payload => {
+                if (payload.eventType !== 'DELETE' && payload.new) C.estado[payload.new.clave] = payload.new.valor;
+                refrescarVistas();
+            });
+            canal.subscribe(status => { if (status === 'SUBSCRIBED') cargarTodo(); });
+        }
+
+        // Pantalla de espera mientras se conecta
+        function mostrarAvisoConexion(texto) {
+            let ov = document.getElementById('casero-conexion');
+            if (!ov) {
+                ov = document.createElement('div');
+                ov.id = 'casero-conexion';
+                ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.92);color:#fff;display:flex;align-items:center;justify-content:center;font:600 18px system-ui,sans-serif;text-align:center;padding:24px;';
+                document.body.appendChild(ov);
+            }
+            ov.innerText = texto;
+        }
+        function ocultarAvisoConexion() { document.getElementById('casero-conexion')?.remove(); }
+
+        window.addEventListener('online', () => { enviar(); cargarTodo(); });
+        document.addEventListener('visibilitychange', () => { if (!document.hidden && appIniciada) { enviar(); cargarTodo(); } });
+        setInterval(() => { if (appIniciada && !cola.length && !enviando) cargarTodo(); }, 30000);
+        window.addEventListener('beforeunload', (e) => {
+            if (cola.length) { e.preventDefault(); e.returnValue = ''; }
+        });
+
+        setInterval(() => { document.getElementById('reloj').innerText = new Date().toLocaleTimeString(); }, 1000);
+
+
+        function mostrarSeccion(sec) {
+            ['cobros','pedidos','cocina','caja'].forEach(s => {
+                const el = document.getElementById('seccion-' + s);
+                if (el) el.style.display = s === sec ? (s === 'cobros' || s === 'caja' ? 'grid' : 'block') : 'none';
+                const btn = document.getElementById('btn-' + s);
+                if (btn) btn.classList.toggle('active', s === sec);
+            });
+            const labels = { pedidos: 'Salón', cocina: 'Cocina', cobros: 'Cobros', caja: 'Turno y reportes' };
+            document.getElementById('breadcrumb-text').innerText = labels[sec] || sec;
+            if (sec === 'cobros') renderTablaCobros();
+            if (sec === 'pedidos') renderMesas();
+            if (sec === 'cocina') renderCocina();
+            if (sec === 'caja') actualizarCajaView();
+        }
+
+        function renderCocina() {
+            const cont = document.getElementById('lista-cocina');
+            const pedidos = obtenerPedidosActivos();
+            if (!pedidos.length) {
+                cont.innerHTML = '<p style="padding:18px;text-align:center;color:#94a3b8;">No hay pedidos en cocina.</p>';
+                return;
+            }
+            cont.innerHTML = pedidos.map(p =>
+                `<div class="kitchen-order"><b>${p.mesa}</b><span>Total: S/ ${Number(p.total).toFixed(2)}</span><ul>${p.items.map(i => `<li>${i.cant} × ${i.nombre}</li>`).join('')}</ul><button class="btn-cocina" onclick="imprimirComandaCocina('${p.mesa}')">Ver comanda</button></div>`
+            ).join('');
+        }
+
+        function renderTablaCobros() {
+            const pActivos = obtenerPedidosActivos();
+            const historico = obtenerHistorico();
+            document.getElementById('tabla-pendientes').innerHTML = pActivos.length === 0 ? 
+                `<tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:15px;">Sin mesas pendientes en salón</td></tr>` :
+                pActivos.map(p => `<tr><td><b>${p.mesa}</b></td><td>${p.atencion}</td><td><b>S/ ${p.total.toFixed(2)}</b></td><td><button class="btn-cocina" onclick="imprimirComandaCocina('${p.mesa}')">🍳 Cocina</button><button class="btn-cobrar" onclick="abrirModalCobro(${p.id})">Cobrar</button></td></tr>`).join('');
+
+            document.getElementById('tabla-historico').innerHTML = historico.length === 0 ?
+                `<tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:15px;">Sin ventas registradas hoy</td></tr>` :
+                historico.map(h => `<tr><td><b>${h.mesa}</b></td><td>${h.numero}</td><td><span class="badge-comprobante">${h.tipoDoc}</span></td><td><span class="badge-efectivo">S/ ${Number(h.total).toFixed(2)} (${h.pago})</span> <button class="btn-ver-comprobante" title="Ver comprobante y pedido" aria-label="Ver comprobante" onclick="verComprobante('${encodeURIComponent(h.numero)}')">🔎</button></td></tr>`).join('');
+        }
+
+        function renderMesas() {
+            const pActivos = obtenerPedidosActivos();
+            const grid = document.getElementById('grid-mesas');
+            grid.innerHTML = '';
+            for (let i = 1; i <= 15; i++) {
+                const m = `Mesa ${i}`;
+                const ped = pActivos.find(p => p.mesa === m);
+                const card = document.createElement('div');
+                card.className = `mesa-card ${ped ? 'ocupada' : 'libre'}`;
+                card.innerHTML = `<div class="num">📍 ${m}</div><div class="estado">${ped ? 'S/ ' + ped.total.toFixed(2) : 'LIBRE'}</div>`;
+                card.onclick = () => abrirModalCarta(m);
+                grid.appendChild(card);
+            }
+        }
+
+        function abrirModalCarta(mesa) {
+            if (!cajaAbierta) { alert('⚠️ La caja está cerrada. Debe abrir turno en la sección Caja.'); return; }
+            mesaEnEdicion = mesa;
+            document.getElementById('modal-carta-titulo').innerText = `Comanda - ${mesa}`;
+            document.getElementById('comanda-mesa-label').innerText = mesa;
+            const pActivos = obtenerPedidosActivos();
+            const ex = pActivos.find(p => p.mesa === mesa);
+            comandaTemporal = ex ? JSON.parse(JSON.stringify(ex.items)) : [];
+            renderCartaVisual();
+            renderComandaVisual();
+            document.getElementById('modal-carta').style.display = 'flex';
+        }
+
+        function renderCartaVisual() {
+            const cont = document.getElementById('contenedor-carta-items');
+            cont.innerHTML = '';
+            for (const [cat, platos] of Object.entries(CARTA)) {
+                let bloque = document.createElement('div');
+                bloque.className = 'categoria-bloque';
+                bloque.innerHTML = `<div class="categoria-titulo">${cat}</div>`;
+                platos.forEach(p => {
+                    let el = document.createElement('div');
+                    el.className = 'item-plato';
+                    el.innerHTML = `<span>${p.nombre}</span><b style="color:var(--orange-btn);">S/ ${p.precio.toFixed(2)}</b>`;
+                    el.onclick = () => {
+                        let it = comandaTemporal.find(i => i.id === p.id);
+                        if (it) it.cant++; else comandaTemporal.push({ ...p, cant: 1 });
+                        renderComandaVisual();
+                    };
+                    bloque.appendChild(el);
+                });
+                cont.appendChild(bloque);
+            }
+        }
+
+        function renderComandaVisual() {
+            const cont = document.getElementById('contenedor-comanda-items');
+            cont.innerHTML = '';
+            let total = 0;
+            comandaTemporal.forEach(i => {
+                total += i.precio * i.cant;
+                let row = document.createElement('div');
+                row.className = 'comanda-row';
+                row.innerHTML = `<div>${i.nombre}<br><small style="color:#64748b;">S/ ${i.precio.toFixed(2)} c/u</small></div><div><button class="qty-btn" onclick="cambiarCant('${i.id}',-1)">-</button> <b style="padding:0 6px;">${i.cant}</b> <button class="qty-btn" onclick="cambiarCant('${i.id}',1)">+</button></div>`;
+                cont.appendChild(row);
+            });
+            document.getElementById('comanda-total').innerText = `S/ ${total.toFixed(2)}`;
+        }
+
+        function cambiarCant(id, d) {
+            let it = comandaTemporal.find(i => i.id === id);
+            if (it) {
+                it.cant += d;
+                if (it.cant <= 0) comandaTemporal = comandaTemporal.filter(i => i.id !== id);
+            }
+            renderComandaVisual();
+        }
+
+        function guardarYEnviarPedidoMozo() {
+            let pActivos = obtenerPedidosActivos();
+            if (comandaTemporal.length === 0) {
+                pActivos = pActivos.filter(p => p.mesa !== mesaEnEdicion);
+            } else {
+                let total = comandaTemporal.reduce((a, b) => a + (b.precio * b.cant), 0);
+                let ex = pActivos.find(p => p.mesa === mesaEnEdicion);
+                if (ex) { ex.items = comandaTemporal; ex.total = total; }
+                else { pActivos.push({ id: Date.now(), mesa: mesaEnEdicion, atencion: "Mozo Salón", items: comandaTemporal, total }); }
+            }
+            guardarPedidosActivos(pActivos);
+            cerrarModal('modal-carta');
+            renderMesas();
+            renderTablaCobros();
+            alert('🚀 ¡Comanda enviada a caja con éxito!');
+        }
+
+        function imprimirComandaCocina(mesa) {
+            const pActivos = obtenerPedidosActivos();
+            const ped = pActivos.find(p => p.mesa === mesa);
+            if (!ped) return;
+            let texto = `--- COMANDA COCINA ---\n${mesa}\nHora: ${new Date().toLocaleTimeString()}\n----------------------\n`;
+            ped.items.forEach(i => { texto += `${i.cant}x ${i.nombre}\n`; });
+            alert(texto);
+        }
+
+        function abrirModalCobro(id) {
+            if (!cajaAbierta) { alert('La caja está cerrada. Abre el turno en "Turno y reportes" para cobrar.'); return; }
+            let pActivos = obtenerPedidosActivos();
+            pedidoACobrar = pActivos.find(p => p.id === id);
+            if (!pedidoACobrar) return;
+            document.getElementById('modal-info-mesa').innerText = `${pedidoACobrar.mesa} - Atendido por ${pedidoACobrar.atencion}`;
+            document.getElementById('modal-total').value = `S/ ${Number(pedidoACobrar.total).toFixed(2)}`;
+            document.getElementById('monto-recibido').value = '';
+            document.getElementById('monto-vuelto').innerText = 'S/ 0.00';
+            document.getElementById('mensaje-pago').innerText = '';
+            document.getElementById('select-medio-pago').value = 'Efectivo';
+            cambiarMedioPago();
+            document.getElementById('select-tipo-comprobante').value = 'Nota de Venta';
+            document.getElementById('grupo-doc-cliente').style.display = 'none';
+            document.getElementById('input-doc-cliente').value = '';
+            document.getElementById('modal-cobrar').style.display = 'flex';
+        }
+
+        function cambiarMedioPago() {
+            const medio = document.getElementById('select-medio-pago').value;
+            const esEfectivo = medio === 'Efectivo';
+            document.getElementById('grupo-monto-recibido').style.display = esEfectivo ? 'block' : 'none';
+            document.getElementById('grupo-vuelto').style.display = esEfectivo ? 'block' : 'none';
+            if (!esEfectivo && pedidoACobrar) {
+                const total = Number(pedidoACobrar.total) || 0;
+                document.getElementById('monto-recibido').value = total.toFixed(2);
+                document.getElementById('monto-vuelto').innerText = 'S/ 0.00';
+                document.getElementById('mensaje-pago').innerText = '';
+            } else if (esEfectivo) {
+                document.getElementById('monto-recibido').value = '';
+                document.getElementById('monto-vuelto').innerText = 'S/ 0.00';
+                document.getElementById('mensaje-pago').innerText = '';
+            }
+        }
+
+        function calcularVuelto() {
+            if (!pedidoACobrar) return;
+            const total = Number(pedidoACobrar.total) || 0;
+            const recibido = Number(document.getElementById('monto-recibido').value) || 0;
+            const vuelto = Math.max(0, recibido - total);
+            const mensaje = document.getElementById('mensaje-pago');
+            document.getElementById('monto-vuelto').innerText = `S/ ${vuelto.toFixed(2)}`;
+            if (recibido < total) {
+                mensaje.innerText = `Falta cobrar S/ ${(total - recibido).toFixed(2)}.`;
+                mensaje.style.color = '#fbbf24';
+            } else {
+                mensaje.innerText = recibido > total ? 'Pago completo. Entregue el vuelto indicado.' : 'Pago exacto.';
+                mensaje.style.color = '#22c55e';
+            }
+        }
+
+        function cambiarTipoComprobante() {
+            let t = document.getElementById('select-tipo-comprobante').value;
+            let grupo = document.getElementById('grupo-doc-cliente');
+            let label = document.getElementById('label-doc-cliente');
+            if (t === 'Boleta de Venta') { grupo.style.display = 'block'; label.innerText = 'DNI del Cliente:'; }
+            else if (t === 'Factura') { grupo.style.display = 'block'; label.innerText = 'RUC de la Empresa:'; }
+            else { grupo.style.display = 'none'; }
+        }
+
+        function confirmarCobroCaja() {
+            if (!pedidoACobrar) return;
+            if (!cajaAbierta) { alert('La caja está cerrada. Abre el turno en "Turno y reportes" para cobrar.'); return; }
+            let medio = document.getElementById('select-medio-pago').value;
+            let tipoDoc = document.getElementById('select-tipo-comprobante').value;
+            let doc = document.getElementById('input-doc-cliente').value.trim();
+            const total = Number(pedidoACobrar.total) || 0;
+            // En Yape/Plin y tarjeta se registra el pago exacto, sin solicitar efectivo ni vuelto.
+            const recibido = medio === 'Efectivo'
+                ? Number(document.getElementById('monto-recibido').value)
+                : total;
+            if (medio === 'Efectivo' && (!Number.isFinite(recibido) || recibido < total)) {
+                alert(`El monto recibido debe ser igual o mayor al total de S/ ${total.toFixed(2)}.`);
+                document.getElementById('monto-recibido').focus();
+                return;
+            }
+            if (tipoDoc === 'Boleta de Venta' && !doc) {
+                alert('Ingrese el DNI del cliente para la boleta.');
+                document.getElementById('input-doc-cliente').focus();
+                return;
+            }
+            if (tipoDoc === 'Factura' && !doc) {
+                alert('Ingrese el RUC de la empresa para la factura.');
+                document.getElementById('input-doc-cliente').focus();
+                return;
+            }
+            const vuelto = Math.max(0, recibido - total);
+            let historico = obtenerHistorico();
+            let pActivos = obtenerPedidosActivos();
+
+            let prefijo = tipoDoc === 'Factura' ? 'F001-' : (tipoDoc === 'Boleta de Venta' ? 'B001-' : 'N001-');
+            const corr = (Number(leerLocal('casero_correlativo')) || (historico.length + obtenerCierres().reduce((a, c) => a + c.comprobantes.length, 0))) + 1;
+            escribirLocal('casero_correlativo', String(corr));
+            let numeroComprobante = prefijo + String(corr).padStart(3, '0');
+
+            historico.unshift({
+                mesa: pedidoACobrar.mesa,
+                numero: numeroComprobante,
+                total,
+                recibido,
+                vuelto,
+                pago: medio,
+                tipoDoc,
+                docCliente: doc,
+                atencion: pedidoACobrar.atencion,
+                items: (pedidoACobrar.items || []).map(item => ({
+                    id: item.id ?? '',
+                    nombre: item.nombre ?? item.producto ?? item.plato ?? 'Producto',
+                    cant: Number(item.cant ?? item.cantidad ?? 1) || 1,
+                    precio: Number(item.precio ?? item.price ?? item.precioUnitario ?? 0) || 0,
+                    subtotal: Number(item.subtotal ?? ((Number(item.cant ?? item.cantidad ?? 1) || 1) * (Number(item.precio ?? item.price ?? item.precioUnitario ?? 0) || 0))) || 0
+                })),
+                fecha: new Date().toLocaleString('es-PE'),
+                ts: Date.now()
+            });
+            pActivos = pActivos.filter(p => p.id !== pedidoACobrar.id);
+
+            guardarHistorico(historico);
+            guardarPedidosActivos(pActivos);
+            cerrarModal('modal-cobrar');
+            renderTablaCobros();
+            actualizarCajaView();
+            alert(`✔️ ¡Pago registrado!\nTotal: S/ ${total.toFixed(2)}\nRecibido: S/ ${recibido.toFixed(2)}\nVuelto: S/ ${vuelto.toFixed(2)}\nComprobante: ${numeroComprobante}`);
+        }
+
+        function escaparHTML(valor) {
+            return String(valor ?? '').replace(/[&<>"']/g, caracter => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[caracter]);
+        }
+
+        function verComprobante(numeroCodificado) {
+            const numero = decodeURIComponent(numeroCodificado);
+            const comprobante = obtenerHistorico().find(h => h.numero === numero);
+            if (!comprobante) {
+                alert('No se encontró el comprobante seleccionado.');
+                return;
+            }
+            // Compatibilidad con comprobantes anteriores: leer cualquier formato de detalle
+            // que la versión previa haya podido guardar.
+            let items = Array.isArray(comprobante.items) ? comprobante.items
+                : Array.isArray(comprobante.detalle) ? comprobante.detalle
+                : Array.isArray(comprobante.pedido) ? comprobante.pedido
+                : Array.isArray(comprobante.platos) ? comprobante.platos
+                : [];
+
+            // Si el detalle viene como texto, mostrarlo de forma legible sin inventar cantidades.
+            if (!items.length && typeof comprobante.detalle === 'string' && comprobante.detalle.trim()) {
+                items = comprobante.detalle.split(/\\n|;|,/).map(linea => linea.trim()).filter(Boolean)
+                    .map(nombre => ({ nombre, cant: 1, precio: 0, subtotal: 0, detalleEstimado: true }));
+            }
+
+            // Algunas versiones guardan cada línea como producto/cantidad/precio.
+            const filas = items.length
+                ? items.map(item => {
+                    const nombre = item.nombre ?? item.producto ?? item.plato ?? item.descripcion ?? 'Producto';
+                    const cantidad = Number(item.cant ?? item.cantidad ?? item.qty ?? 1) || 1;
+                    const precio = Number(item.precio ?? item.price ?? item.precioUnitario ?? 0) || 0;
+                    const subtotal = Number(item.subtotal ?? item.importe ?? (cantidad * precio)) || 0;
+                    const precioTexto = precio > 0 ? `S/ ${precio.toFixed(2)}` : '—';
+                    const subtotalTexto = subtotal > 0 ? `S/ ${subtotal.toFixed(2)}` : '—';
+                    return `<tr><td>${escaparHTML(nombre)}</td><td>${cantidad}</td><td>${precioTexto}</td><td>${subtotalTexto}</td></tr>`;
+                }).join('')
+                : `<tr><td colspan="4" style="padding:16px 10px;line-height:1.6">
+                    <b>Detalle original no disponible.</b><br>
+                    Este comprobante antiguo solo conserva el total del cobro, no los platos ni las cantidades.
+                    Por seguridad, el sistema no inventa un pedido que podría ser incorrecto.
+                    Si todavía conservas la nota de venta original o una copia de seguridad de los datos anteriores,
+                    se puede recuperar el detalle a partir de ella.
+                   </td></tr>`;
+
+            const overlay = document.createElement('div');
+            overlay.id = 'casero-receipt-overlay';
+            overlay.className = 'receipt-overlay';
+            overlay.innerHTML = `
+                <section class="receipt-panel" role="dialog" aria-modal="true" aria-label="Detalle del comprobante">
+                    <button class="receipt-close-x" onclick="cerrarComprobante()" style="float:right;background:transparent;border:0;color:#94a3b8;font-size:24px;cursor:pointer" aria-label="Cerrar">×</button>
+                    <h2>🧾 EL CASERO</h2>
+                    <div class="receipt-meta">
+                        <b>Comprobante:</b> ${escaparHTML(comprobante.numero)}<br>
+                        <b>Tipo:</b> ${escaparHTML(comprobante.tipoDoc)}<br>
+                        <b>Fecha:</b> ${escaparHTML(comprobante.fecha || 'No registrada')}<br>
+                        <b>Mesa:</b> ${escaparHTML(comprobante.mesa)}<br>
+                        <b>Atendido por:</b> ${escaparHTML(comprobante.atencion || 'No indicado')}<br>
+                        <b>Cliente / documento:</b> ${escaparHTML(comprobante.docCliente || 'No consignado')}
+                    </div>
+                    <table>
+                        <thead><tr><th>Pedido</th><th>Cant.</th><th>Precio</th><th>Subtotal</th></tr></thead>
+                        <tbody>${filas}</tbody>
+                    </table>
+                    ${items.some(item => !Number(item.precio ?? item.price ?? item.precioUnitario ?? 0)) ? '<p style="font-size:12px;color:#fbbf24;margin:8px 0">Nota: este registro antiguo no guardó todos los precios por producto; el total conservado se muestra abajo.</p>' : ''}
+                    <div class="receipt-meta">
+                        <div class="receipt-total">Total: S/ ${Number(comprobante.total || 0).toFixed(2)}</div>
+                        <div>Forma de pago: ${escaparHTML(comprobante.pago || 'No indicada')}</div>
+                        <div>Recibido: S/ ${Number(comprobante.recibido ?? comprobante.total ?? 0).toFixed(2)}</div>
+                        <div>Vuelto: S/ ${Number(comprobante.vuelto || 0).toFixed(2)}</div>
+                    </div>
+                    <div class="receipt-actions">
+                        <button class="receipt-close" onclick="cerrarComprobante()">Cerrar</button>
+                        <button class="receipt-print" onclick="imprimirComprobante()">🖨️ Imprimir comprobante</button>
+                    </div>
+                </section>`;
+            document.getElementById('casero-receipt-overlay')?.remove();
+            document.body.appendChild(overlay);
+            overlay.addEventListener('click', event => {
+                if (event.target === overlay) cerrarComprobante();
+            });
+        }
+
+        function cerrarComprobante() {
+            document.getElementById('casero-receipt-overlay')?.remove();
+            document.body.classList.remove('receipt-printing');
+        }
+
+        function imprimirComprobante() {
+            if (!document.getElementById('casero-receipt-overlay')) return;
+            document.body.classList.add('receipt-printing');
+            const fin = () => { document.body.classList.remove('receipt-printing'); window.removeEventListener('afterprint', fin); };
+            window.addEventListener('afterprint', fin);
+            window.print();
+        }
+
+        function cerrarModal(id) { document.getElementById(id).style.display = 'none'; }
+
+        function actualizarCajaView() {
+            let badge = document.getElementById('caja-badge');
+            let btn = document.getElementById('btn-estado-caja');
+            let historico = obtenerHistorico();
+
+            badge.className = `caja-status-badge ${cajaAbierta ? 'abierta' : 'cerrada'}`;
+            badge.innerText = cajaAbierta ? 'Caja Abierta (Operativa)' : 'Caja Cerrada';
+            btn.className = `btn-caja-accion ${cajaAbierta ? 'btn-cerrar' : 'btn-abrir'}`;
+            btn.innerText = cajaAbierta ? 'Cerrar Turno de Caja' : 'Abrir Turno de Caja';
+            const inp = document.getElementById('input-monto-inicial'), tu = obtenerTurno();
+            inp.disabled = cajaAbierta;
+            if (cajaAbierta && tu) inp.value = (Number(tu.montoInicial) || 0).toFixed(2);
+
+            let ef = 0, ya = 0, ta = 0;
+            historico.forEach(h => {
+                if (h.pago === 'Efectivo') ef += h.total;
+                else if (h.pago === 'Yape/Plin') ya += h.total;
+                else if (h.pago === 'Tarjeta') ta += h.total;
+            });
+            let tot = ef + ya + ta;
+            document.getElementById('caja-total-ventas').innerText = `S/ ${tot.toFixed(2)}`;
+            document.getElementById('monto-efectivo').innerText = `S/ ${ef.toFixed(2)}`;
+            document.getElementById('monto-yape').innerText = `S/ ${ya.toFixed(2)}`;
+            document.getElementById('monto-tarjeta').innerText = `S/ ${ta.toFixed(2)}`;
+
+            let canvas = document.getElementById('graficoCanvas');
+            let ctx = canvas.getContext('2d');
+            ctx.clearRect(0,0,110,110);
+            let start = 0;
+            let data = [{v:ef, c:'#16a34a'}, {v:ya, c:'#9333ea'}, {v:ta, c:'#0284c7'}];
+            if(tot === 0) {
+                ctx.beginPath(); ctx.arc(55,55,45,0,2*Math.PI); ctx.fillStyle='#cbd5e1'; ctx.fill();
+            } else {
+                data.forEach(d => {
+                    if(d.v > 0) {
+                        let angle = (d.v/tot)*2*Math.PI;
+                        ctx.beginPath(); ctx.moveTo(55,55); ctx.arc(55,55,45,start,start+angle); ctx.fillStyle=d.c; ctx.fill();
+                        start += angle;
+                    }
+                });
+            }
+            renderReportesCaja();
+        }
+
+        // ===== Turnos, cierres y reportes =====
+        const K_CIERRES = 'casero_cierres', K_TURNO = 'casero_turno';
+        function leerJSON(k, def) { try { const v = JSON.parse(leerLocal(k) || 'null'); return v ?? def; } catch (e) { return def; } }
+        function obtenerCierres() { return leerJSON(K_CIERRES, []); }
+        function obtenerTurno() { return leerJSON(K_TURNO, null); }
+        const dosDig = n => String(n).padStart(2, '0');
+        const fechaISO = ts => { const d = new Date(ts); return d.getFullYear() + '-' + dosDig(d.getMonth() + 1) + '-' + dosDig(d.getDate()); };
+        const horaTxt = ts => dosDig(new Date(ts).getHours()) + ':' + dosDig(new Date(ts).getMinutes());
+        const fmt = n => 'S/ ' + (Number(n) || 0).toFixed(2);
+        const sumaPago = (lista, m) => lista.filter(x => x.pago === m).reduce((a, x) => a + (Number(x.total) || 0), 0);
+
+        function abrirTurno() {
+            const inicial = Number(document.getElementById('input-monto-inicial').value) || 0;
+            guardarHistorico([]);
+            escribirLocal(K_TURNO, JSON.stringify({ inicio: Date.now(), montoInicial: inicial }));
+            cajaAbierta = true; escribirLocal('casero_caja_abierta', 'true');
+            repAncla = new Date(); repVista = 'dia';
+            actualizarCajaView();
+        }
+        function cerrarTurno() {
+            const h = obtenerHistorico(), t = obtenerTurno() || { inicio: Date.now(), montoInicial: 0 };
+            const pend = obtenerPedidosActivos().length;
+            if (!confirm(`¿Cerrar caja?\nSe guardará el reporte del turno (${h.length} comprobante(s), ${fmt(h.reduce((a, x) => a + (Number(x.total) || 0), 0))}) y la caja volverá a S/ 0.00.` + (pend ? `\n\nHay ${pend} pedido(s) sin cobrar: seguirán pendientes.` : ''))) return;
+            const ef = sumaPago(h, 'Efectivo'), ya = sumaPago(h, 'Yape/Plin'), ta = sumaPago(h, 'Tarjeta');
+            const cierres = obtenerCierres();
+            cierres.push({ id: Date.now(), fecha: fechaISO(t.inicio), inicio: t.inicio, fin: Date.now(), montoInicial: Number(t.montoInicial) || 0,
+                efectivo: ef, yape: ya, tarjeta: ta, total: ef + ya + ta,
+                comprobantes: h.map(x => ({ ...x, ts: Number.isFinite(x.ts) ? x.ts : t.inicio })) });
+            escribirLocal(K_CIERRES, JSON.stringify(cierres));
+            guardarHistorico([]); escribirLocal(K_TURNO, 'null');
+            cajaAbierta = false; escribirLocal('casero_caja_abierta', 'false');
+            repAncla = new Date();
+            actualizarCajaView();
+        }
+        function toggleEstadoCaja() { cajaAbierta ? cerrarTurno() : abrirTurno(); }
+
+        // Ventas de todos los turnos (cerrados + el actual), con su hora
+        function todasLasVentas() {
+            const t = obtenerTurno();
+            const cierres = obtenerCierres().flatMap(c => c.comprobantes.map(x => ({ ...x, ts: Number.isFinite(x.ts) ? x.ts : c.inicio })));
+            const actuales = obtenerHistorico().map(x => ({ ...x, ts: Number.isFinite(x.ts) ? x.ts : (t?.inicio || Date.now()) }));
+            return cierres.concat(actuales);
+        }
+
+        let repVista = 'dia', repAncla = new Date();
+        function setRepVista(v) { repVista = v; renderReportesCaja(); }
+        function repHoy() { repAncla = new Date(); renderReportesCaja(); }
+        function repMover(d) {
+            const a = new Date(repAncla);
+            if (repVista === 'dia') a.setDate(a.getDate() + d);
+            else if (repVista === 'semana') a.setDate(a.getDate() + 7 * d);
+            else { a.setDate(1); a.setMonth(a.getMonth() + d); }
+            repAncla = a; renderReportesCaja();
+        }
+        function rangoReporte() {
+            const a = new Date(repAncla); a.setHours(0, 0, 0, 0);
+            const corto = d => d.toLocaleDateString('es-PE', { day: 'numeric', month: 'short' });
+            if (repVista === 'dia') return { ini: +a, dias: 1, titulo: a.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) };
+            if (repVista === 'semana') {
+                const i = new Date(a); i.setDate(a.getDate() - ((a.getDay() + 6) % 7));
+                const f = new Date(i); f.setDate(i.getDate() + 6);
+                return { ini: +i, dias: 7, titulo: `Semana: ${corto(i)} – ${corto(f)} ${f.getFullYear()}` };
+            }
+            const i = new Date(a.getFullYear(), a.getMonth(), 1), f = new Date(a.getFullYear(), a.getMonth() + 1, 1);
+            return { ini: +i, dias: Math.round((f - i) / 864e5), titulo: i.toLocaleDateString('es-PE', { month: 'long', year: 'numeric' }) };
+        }
+
+        function iniciarFiltroReportes() {
+            const sel = document.getElementById('filtro-categoria-platos');
+            if (!sel || sel.options.length) return;
+            sel.innerHTML = '<option value="todas">Todas las categorías</option>' +
+                Object.keys(CARTA).map(c => `<option value="${escaparHTML(c)}">${escaparHTML(c)}</option>`).join('');
+        }
+
+        const COL_PAGO = { 'Efectivo': '#16a34a', 'Yape/Plin': '#9333ea', 'Tarjeta': '#0284c7' };
+        const PALETA = ['#f97316', '#22c55e', '#0ea5e9', '#a855f7', '#eab308', '#ef4444', '#14b8a6', '#94a3b8'];
+        const sumTotal = l => l.reduce((a, x) => a + (Number(x.total) || 0), 0);
+        const montoItem = i => Number(i.subtotal) || ((Number(i.cant ?? i.cantidad ?? 1) || 1) * (Number(i.precio) || 0));
+        function ticksBonitos(max) {
+            const raw = (max || 1) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+            const paso = [1, 2, 2.5, 5, 10].map(m => m * mag).find(x => x >= raw);
+            const t = []; for (let i = 0; i * paso <= Math.ceil(max / paso) * paso + 1e-9; i++) t.push(+(i * paso).toFixed(6));
+            return t;
+        }
+        function diasTranscurridos(r) { const i = Math.floor((Date.now() - r.ini) / 864e5); return i < 0 ? 0 : Math.min(r.dias, i + 1); }
+
+        // Día: línea acumulada + barras por hora, compacto
+        function svgDia(v, prev, vivo) {
+            const W = 900, H = 200, L = 54, R = 16, T = 12, B = 26;
+            const cur = [...v].sort((a, b) => a.ts - b.ts);
+            const pr = prev.map(x => ({ ...x, ts: x.ts + 7 * 864e5 })).sort((a, b) => a.ts - b.ts);
+            const todos = cur.concat(pr).map(x => x.ts);
+            const x0 = Math.floor(Math.min(...todos) / 36e5) * 36e5;
+            let x1 = Math.ceil(Math.max(...todos, vivo ? Date.now() : 0) / 36e5) * 36e5;
+            if (x1 - x0 < 72e5) x1 = x0 + 72e5;
+            const tc = sumTotal(cur), tk = ticksBonitos(Math.max(tc, sumTotal(pr))), top = tk[tk.length - 1];
+            const X = t => L + (t - x0) / (x1 - x0) * (W - L - R), Y = c => H - B - c / top * (H - T - B);
+            const acum = p => { let c = 0; return p.map(x => { c += Number(x.total) || 0; return { x: X(x.ts), y: Y(c), c, o: x }; }); };
+            const pc = acum(cur), pp = acum(pr);
+            const trazo = (pts, hasta) => pts.length ? `M${pts[0].x},${Y(0)} ` + pts.map(p => `L${p.x},${p.y}`).join(' ') + ` L${hasta},${pts[pts.length - 1].y}` : '';
+            const hastaC = vivo ? Math.max(X(Date.now()), pc[pc.length - 1].x) : pc[pc.length - 1].x;
+            const horas = {}; cur.forEach(x => { const k = Math.floor(x.ts / 36e5) * 36e5; horas[k] = (horas[k] || 0) + (Number(x.total) || 0); });
+            const barras = Object.entries(horas).map(([k, val]) => { k = Number(k); const x = X(k) + 4, w = X(k + 36e5) - X(k) - 8; return `<rect x="${x}" y="${Y(val)}" width="${w}" height="${Y(0) - Y(val)}" rx="4" fill="rgba(251,146,60,.28)"><title>${dosDig(new Date(k).getHours())}:00 – ${dosDig(new Date(k).getHours())}:59 · ${fmt(val)}</title></rect>`; }).join('');
+            const grid = tk.map(t => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="#1c2a44"/><text class="svgt" x="${L - 8}" y="${Y(t) + 4}" text-anchor="end">S/ ${t}</text>`).join('');
+            const paso = Math.max(1, Math.ceil((x1 - x0) / 36e5 / 10));
+            let horasLab = ''; for (let t = x0; t <= x1; t += paso * 36e5) horasLab += `<text class="svgt" x="${X(t)}" y="${H - 8}" text-anchor="middle">${dosDig(new Date(t).getHours())}:00</text>`;
+            const puntos = pc.map(p => `<circle class="pt" cx="${p.x}" cy="${p.y}" r="2.8" fill="#22c55e"><title>${horaTxt(p.o.ts)} · ${escaparHTML(p.o.mesa)} · ${fmt(p.o.total)} · Acumulado ${fmt(p.c)}</title></circle>`).join('');
+            const ult = pc[pc.length - 1], ahora = vivo ? `<line x1="${X(Date.now())}" x2="${X(Date.now())}" y1="${T}" y2="${H - B}" stroke="#fb923c" stroke-dasharray="3 4" opacity=".7"/><circle cx="${X(Date.now())}" cy="${ult.y}" r="9" fill="rgba(251,146,60,.25)"/><circle cx="${X(Date.now())}" cy="${ult.y}" r="4.5" fill="#fb923c"/>` : '';
+            return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Venta acumulada del día" style="min-width:640px"><defs><linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22c55e" stop-opacity=".35"/><stop offset="1" stop-color="#22c55e" stop-opacity="0"/></linearGradient></defs>
+                ${grid}${horasLab}${barras}${pp.length ? `<path d="${trazo(pp, pp[pp.length - 1].x)}" fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5 5"/>` : ''}
+                <path d="${trazo(pc, hastaC)} L${hastaC},${Y(0)} L${pc[0].x},${Y(0)} Z" fill="url(#gArea)"/><path d="${trazo(pc, hastaC)}" fill="none" stroke="#22c55e" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>${puntos}${ahora}</svg>`;
+        }
+
+        // Semana / Mes: barras apiladas por medio de pago
+        function svgBarras(r, v) {
+            const W = 900, H = 240, L = 60, R = 14, T = 26, B = 36, n = r.dias;
+            const dias = Array.from({ length: n }, () => ({ 'Efectivo': 0, 'Yape/Plin': 0, 'Tarjeta': 0, otro: 0, t: 0, n: 0 }));
+            v.forEach(x => { const d = dias[Math.min(n - 1, Math.max(0, Math.floor((x.ts - r.ini) / 864e5)))], m = COL_PAGO[x.pago] ? x.pago : 'otro'; d[m] += Number(x.total) || 0; d.t += Number(x.total) || 0; d.n++; });
+            const max = Math.max(...dias.map(d => d.t)); if (!max) return null;
+            const tk = ticksBonitos(max), top = tk[tk.length - 1], bw = (W - L - R) / n, Y = val => H - B - val / top * (H - T - B);
+            const tr = diasTranscurridos(r), prom = tr ? sumTotal(v) / tr : 0, mejor = dias.reduce((b, d, i) => d.t > dias[b].t ? i : b, 0);
+            const hoyI = Math.floor((Date.now() - r.ini) / 864e5), nom = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+            let s = tk.map(t => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="#2b3b59" stroke-dasharray="${t ? '3 4' : '0'}"/><text class="svgt" x="${L - 8}" y="${Y(t) + 4}" text-anchor="end">S/ ${t}</text>`).join('');
+            dias.forEach((d, i) => {
+                const dt = new Date(r.ini + i * 864e5), x = L + i * bw + bw * .16, w = bw * .68; let y = H - B, seg = '';
+                ['Efectivo', 'Yape/Plin', 'Tarjeta', 'otro'].forEach(k => { const h = d[k] / top * (H - T - B); if (h > 0) { y -= h; seg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${COL_PAGO[k] || '#64748b'}"/>`; } });
+                const tip = `${dt.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' })}\nTotal ${fmt(d.t)} · ${d.n} comprobante(s)\nEfectivo ${fmt(d.Efectivo)} · Yape/Plin ${fmt(d['Yape/Plin'])} · Tarjeta ${fmt(d.Tarjeta)}`;
+                const hoy = i === hoyI, lab = n <= 7 ? `${nom[dt.getDay()]} ${dt.getDate()}` : dt.getDate();
+                s += `<g><title>${escaparHTML(tip)}</title><rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - B - T}" fill="transparent"/>${seg}
+                    ${d.t && (n <= 7 || i === mejor) ? `<text x="${x + w / 2}" y="${Y(d.t) - 6}" text-anchor="middle" class="svgc" style="font-size:${n <= 7 ? 12 : 10}px;font-weight:700">${i === mejor ? '★ ' : ''}${n <= 7 ? 'S/ ' + d.t.toFixed(0) : d.t.toFixed(0)}</text>` : ''}
+                    <text x="${x + w / 2}" y="${H - 18}" text-anchor="middle" ${hoy ? 'fill="#fb923c" style="font-size:11px;font-weight:800"' : 'class="svgt"'}>${lab}</text></g>`;
+            });
+            if (tr && prom) s += `<line x1="${L}" x2="${W - R}" y1="${Y(prom)}" y2="${Y(prom)}" stroke="#fbbf24" stroke-dasharray="6 4" stroke-width="1.5"/><text x="${W - R}" y="${Y(prom) - 5}" text-anchor="end" fill="#fbbf24" style="font-size:11px;font-weight:700">Promedio diario ${fmt(prom)}</text>`;
+            return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ventas por día">${s}</svg>`;
+        }
+
+        function donutSVG(partes, centro) {
+            const tot = partes.reduce((a, p) => a + p.v, 0), C = 2 * Math.PI * 52; let off = 0;
+            const arcos = tot ? partes.filter(p => p.v > 0).map(p => { const l = p.v / tot * C; const e = `<circle cx="70" cy="70" r="52" fill="none" stroke="${p.c}" stroke-width="22" stroke-dasharray="${l} ${C - l}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"><title>${escaparHTML(p.n)}: ${fmt(p.v)}</title></circle>`; off += l; return e; }).join('') : '<circle cx="70" cy="70" r="52" fill="none" stroke="#2b3b59" stroke-width="22"/>';
+            return `<svg viewBox="0 0 140 140" width="140" height="140" style="flex:none" role="img">${arcos}<text x="70" y="65" text-anchor="middle" class="svgt">Total</text><text x="70" y="84" text-anchor="middle" class="svgc" style="font-size:${centro.length > 10 ? 11 : 14}px;font-weight:800">${centro}</text></svg>`;
+        }
+        function panelDonut(titulo, partes, vacio) {
+            const tot = partes.reduce((a, p) => a + p.v, 0);
+            if (!tot) return `<div class="panel"><h4>${titulo}</h4><div class="rep-vacio">${vacio}</div></div>`;
+            return `<div class="panel"><h4>${titulo}</h4><div class="panel-flex">${donutSVG(partes, fmt(tot))}<div style="flex:1;min-width:140px">${partes.map(p => `<div class="leg"><i style="background:${p.c}"></i>${escaparHTML(p.n)} <b>${fmt(p.v)}</b><small>${(p.v / tot * 100).toFixed(1)}%</small></div>`).join('')}</div></div></div>`;
+        }
+
+        function exportarCSV() {
+            const r = rangoReporte(), fin = r.ini + r.dias * 864e5;
+            const v = todasLasVentas().filter(x => x.ts >= r.ini && x.ts < fin).sort((a, b) => a.ts - b.ts);
+            if (!v.length) { alert('No hay ventas en este período para exportar.'); return; }
+            const q = t => '"' + String(t ?? '').replace(/"/g, '""') + '"';
+            const filas = [['Fecha', 'Hora', 'Comprobante', 'Tipo', 'Mesa', 'Atención', 'Pago', 'Total (S/)', 'Platos'].map(q).join(',')];
+            v.forEach(x => filas.push([fechaISO(x.ts), horaTxt(x.ts), x.numero, x.tipoDoc, x.mesa, x.atencion, x.pago, (Number(x.total) || 0).toFixed(2), (x.items || []).map(i => `${i.cant}x ${i.nombre}`).join(' | ')].map(q).join(',')));
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob(['\ufeff' + filas.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+            a.download = `ventas_${repVista}_${fechaISO(r.ini)}.csv`;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+        }
+
+        function renderReportesCaja() {
+            const contPlatos = document.getElementById('grafico-platos');
+            if (!contPlatos) return;
+            iniciarFiltroReportes();
+            const r = rangoReporte(), fin = r.ini + r.dias * 864e5, ahora = Date.now();
+            ['dia', 'semana', 'mes'].forEach(k => document.getElementById('rtab-' + k).classList.toggle('on', k === repVista));
+            document.getElementById('rep-titulo').textContent = r.titulo;
+            const todas = todasLasVentas(), en = (a, b) => todas.filter(x => x.ts >= a && x.ts < b);
+            const v = en(r.ini, fin), n = v.length, total = sumTotal(v);
+            const esHoy = ahora >= r.ini && ahora < fin, vivo = esHoy && cajaAbierta && repVista === 'dia';
+            let pIni, pFin;
+            if (repVista === 'mes') { const d = new Date(r.ini); pIni = +new Date(d.getFullYear(), d.getMonth() - 1, 1); pFin = r.ini; }
+            else { pIni = r.ini - 7 * 864e5; pFin = pIni + r.dias * 864e5; }
+            const prev = en(pIni, pFin);
+
+            // KPIs
+            const kp = (t, val, sub) => `<div class="kpi"><small>${t}</small><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+            const unidades = v.reduce((a, x) => a + (x.items || []).reduce((b, i) => b + (Number(i.cant) || 1), 0), 0);
+            const base = vivo ? sumTotal(prev.filter(x => x.ts + 7 * 864e5 <= ahora)) : sumTotal(prev);
+            const etq = vivo ? 'vs mismo día sem. pasada (a esta hora)' : { dia: 'vs mismo día sem. pasada', semana: 'vs semana anterior', mes: 'vs mes anterior' }[repVista];
+            const pct = base ? (total - base) / base * 100 : null;
+            let extra = '';
+            if (repVista === 'dia') {
+                const h = {}; v.forEach(x => { const k = new Date(x.ts).getHours(); h[k] = (h[k] || 0) + (Number(x.total) || 0); });
+                const ks = Object.keys(h), k = ks.length ? ks.reduce((a, b) => h[b] > h[a] ? b : a) : null;
+                extra = kp('Hora pico', k === null ? '—' : dosDig(k) + ':00', k === null ? '' : fmt(h[k]));
+            } else {
+                const pd = {}; v.forEach(x => { const k = fechaISO(x.ts); pd[k] = (pd[k] || 0) + (Number(x.total) || 0); });
+                const ks = Object.keys(pd), k = ks.length ? ks.reduce((a, b) => pd[b] > pd[a] ? b : a) : null, tr = diasTranscurridos(r);
+                extra = kp('Mejor día', k ? new Date(k + 'T00:00:00').toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric', month: 'short' }) : '—', k ? fmt(pd[k]) : '') + kp('Promedio diario', fmt(tr ? total / tr : 0), `${ks.length} día(s) con ventas`);
+            }
+            document.getElementById('rep-kpis').innerHTML =
+                kp(vivo ? 'Venta actual (turno abierto)' : 'Total vendido', fmt(total)) + kp('Comprobantes', n) + kp('Ticket promedio', fmt(n ? total / n : 0)) + kp('Platos vendidos', unidades) + extra +
+                `<div class="kpi"><small>${etq}</small><b class="${pct === null ? '' : pct >= 0 ? 'up' : 'down'}">${pct === null ? '—' : (pct >= 0 ? '▲ ' : '▼ ') + Math.abs(pct).toFixed(1) + '%'}</b><small>${pct === null ? 'sin datos previos' : fmt(base) + ' antes'}</small></div>`;
+
+            // Gráfico de ventas
+            const g = document.getElementById('grafico-ventas'), gt = document.getElementById('rep-graf-titulo');
+            const lg = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`;
+            if (repVista === 'dia') {
+                gt.textContent = vivo ? '📈 Venta acumulada hasta ahora' : '📈 Venta acumulada del día';
+                const chipD = pct === null ? '' : `<span class="chip ${pct >= 0 ? 'up' : 'down'}">${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct).toFixed(1)}% ${etq}</span>`;
+                g.innerHTML = n ? `<div class="dia-head"><div><small>${vivo ? 'Venta actual · ' + horaTxt(ahora) : 'Total del día'}</small><b>${fmt(total)}</b></div>${chipD}</div><div class="rep-leyenda">${lg('#22c55e', 'Acumulado')}${lg('rgba(251,146,60,.5)', 'Venta por hora')}${prev.length ? lg('#94a3b8', 'Mismo día sem. pasada') : ''}</div><div class="chart-scroll">${svgDia(v, prev, vivo)}</div>` : '<div class="rep-vacio">Sin ventas en este día.</div>';
+            } else {
+                gt.textContent = repVista === 'semana' ? '📈 Ventas por día de la semana' : '📈 Ventas por día del mes';
+                const sv = n ? svgBarras(r, v) : null;
+                g.innerHTML = sv ? `<div class="rep-leyenda">${Object.entries(COL_PAGO).map(([k, c]) => lg(c, k)).join('')}<span>★ mejor día · línea amarilla = promedio diario</span></div><div class="chart-scroll">${sv}</div>` : '<div class="rep-vacio">Sin ventas en este período.</div>';
+            }
+
+            // Desglose: medios de pago, categorías, atención
+            const porPago = Object.entries(COL_PAGO).map(([k, c]) => ({ n: k, v: sumaPago(v, k), c }));
+            const otroPago = total - porPago.reduce((a, p) => a + p.v, 0); if (otroPago > 0.004) porPago.push({ n: 'Otros', v: otroPago, c: '#64748b' });
+            const porCat = {}; v.forEach(x => (x.items || []).forEach(i => { const c = CATEGORIA_POR_NOMBRE[i.nombre] || 'Otros'; porCat[c] = (porCat[c] || 0) + montoItem(i); }));
+            const partesCat = Object.entries(porCat).sort((a, b) => b[1] - a[1]).map(([n, val], i) => ({ n, v: val, c: PALETA[i % PALETA.length] }));
+            const porAt = {}; v.forEach(x => { const k = x.atencion || 'No indicado'; (porAt[k] ||= { v: 0, n: 0 }); porAt[k].v += Number(x.total) || 0; porAt[k].n++; });
+            const filasAt = Object.entries(porAt).sort((a, b) => b[1].v - a[1].v).slice(0, 6), maxAt = filasAt.length ? filasAt[0][1].v : 1;
+            document.getElementById('rep-paneles').innerHTML =
+                panelDonut('💳 Ventas por medio de pago', porPago, 'Sin ventas.') +
+                panelDonut('🍽️ Ingresos por categoría', partesCat, 'Sin detalle de platos.') +
+                `<div class="panel"><h4>🧑‍🍳 Ventas por atención</h4>${filasAt.length ? filasAt.map(([nm, d]) => `<div class="plato-row"><div class="plato-name">${escaparHTML(nm)}</div><div class="plato-track"><div class="seg-cobrado" style="width:${d.v / maxAt * 100}%"></div></div><div class="plato-pct">${fmt(d.v)}<small>${d.n} comp.</small></div></div>`).join('') : '<div class="rep-vacio">Sin ventas.</div>'}</div>`;
+
+            // Platos más pedidos (% del total) con ingresos
+            const filtro = document.getElementById('filtro-categoria-platos').value || 'todas';
+            const conteo = {}; let sinDetalle = 0;
+            const sumar = (item, campo) => {
+                const nombre = item.nombre ?? item.producto ?? item.plato; if (!nombre) return;
+                if (filtro !== 'todas' && (CATEGORIA_POR_NOMBRE[nombre] || 'Otros') !== filtro) return;
+                const o = (conteo[nombre] ||= { cobrado: 0, mesa: 0, monto: 0 });
+                o[campo] += Number(item.cant ?? item.cantidad ?? 1) || 1; o.monto += montoItem(item);
+            };
+            v.forEach(x => { if (Array.isArray(x.items) && x.items.length) x.items.forEach(i => sumar(i, 'cobrado')); else sinDetalle++; });
+            const conMesa = repVista === 'dia' && esHoy;
+            if (conMesa) obtenerPedidosActivos().forEach(p => (p.items || []).forEach(i => sumar(i, 'mesa')));
+            document.getElementById('leyenda-mesa').style.display = conMesa ? '' : 'none';
+            const filas = Object.entries(conteo).map(([nombre, c]) => ({ nombre, ...c, total: c.cobrado + c.mesa })).sort((a, b) => b.total - a.total || b.monto - a.monto);
+            const gran = filas.reduce((a, f) => a + f.total, 0), cob = filas.reduce((a, f) => a + f.cobrado, 0);
+            document.getElementById('platos-resumen').innerHTML = `<b style="color:#f1f5f9">${gran}</b> unidades · ${cob} cobradas` + (conMesa ? ` · ${gran - cob} en mesa` : '') + ` · ${filas.length} plato(s) distintos`;
+            if (!gran) contPlatos.innerHTML = '<div class="rep-vacio">Aún no hay platos pedidos en este período.</div>';
+            else {
+                const mostrar = filas.slice(0, 12), resto = filas.slice(12);
+                if (resto.length) mostrar.push({ nombre: `Otros (${resto.length} platos)`, cobrado: resto.reduce((a, f) => a + f.cobrado, 0), mesa: resto.reduce((a, f) => a + f.mesa, 0), monto: resto.reduce((a, f) => a + f.monto, 0), total: resto.reduce((a, f) => a + f.total, 0), otros: true });
+                const mx = Math.max(...mostrar.map(f => f.total));
+                contPlatos.innerHTML = mostrar.map((f, i) => `<div class="plato-row" title="${escaparHTML(f.nombre)}: ${f.total} u. · ${fmt(f.monto)}">
+                    <div class="plato-name">${f.otros ? '' : `<b>${i + 1}.</b> `}${escaparHTML(f.nombre)}</div>
+                    <div class="plato-track">${f.otros ? `<div class="seg-otros" style="width:${f.total / mx * 100}%"></div>` : `<div class="seg-cobrado" style="width:${f.cobrado / mx * 100}%"></div><div class="seg-mesa" style="width:${f.mesa / mx * 100}%"></div>`}</div>
+                    <div class="plato-pct">${(f.total / gran * 100).toFixed(1)}%<small>${f.total} u. · ${fmt(f.monto)}</small></div></div>`).join('');
+            }
+            document.getElementById('platos-nota').textContent = sinDetalle ? `${sinDetalle} comprobante(s) antiguo(s) sin detalle de platos no entran en categorías ni en el % de platos (sí cuentan en los totales).` : '';
+            renderCierres();
+        }
+
+        function renderCierres() {
+            const cont = document.getElementById('lista-cierres'); if (!cont) return;
+            const cierres = obtenerCierres().sort((a, b) => b.fin - a.fin);
+            if (!cierres.length) { cont.innerHTML = '<div class="rep-vacio">Aún no hay cierres. Al cerrar caja se guardará aquí el reporte del turno.</div>'; return; }
+            let ultimo = '';
+            cont.innerHTML = cierres.map(c => {
+                const cab = c.fecha !== ultimo ? `<div class="cierre-dia">${new Date(c.inicio).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>` : '';
+                ultimo = c.fecha;
+                return cab + `<div class="cierre-fila"><div>🕒 ${horaTxt(c.inicio)} – ${horaTxt(c.fin)} · <b>${fmt(c.total)}</b> · ${c.comprobantes.length} comprob.<br><span class="rep-sub">Efectivo ${fmt(c.efectivo)} · Yape/Plin ${fmt(c.yape)} · Tarjeta ${fmt(c.tarjeta)}</span></div><button class="btn-mini" onclick="verCierre(${c.id})">Ver detalle</button></div>`;
+            }).join('');
+        }
+
+        function imprimirCierreActual() {
+            const todas = todasLasVentas(), t = obtenerTurno(), cierres = obtenerCierres();
+            const hoyIni = new Date().setHours(0, 0, 0, 0);
+            let ini = hoyIni;
+            if (!todas.some(x => x.ts >= hoyIni && x.ts < hoyIni + 864e5) && !(cajaAbierta && t)) {
+                const ult = [...cierres].sort((a, b) => b.fin - a.fin)[0];
+                if (!ult) { alert('Aún no hay ventas ni cierres para imprimir.'); return; }
+                ini = new Date(ult.inicio).setHours(0, 0, 0, 0);
+            }
+            const fin = ini + 864e5, v = todas.filter(x => x.ts >= ini && x.ts < fin).sort((a, b) => a.ts - b.ts);
+            if (!v.length) { alert('El día aún no tiene ventas para imprimir.'); return; }
+            const vivo = ini === hoyIni && cajaAbierta, n = v.length, total = sumTotal(v);
+            const pr = todas.filter(x => x.ts >= ini - 7 * 864e5 && x.ts < ini - 6 * 864e5);
+            const base = vivo ? sumTotal(pr.filter(x => x.ts + 7 * 864e5 <= Date.now())) : sumTotal(pr);
+            const pct = base ? (total - base) / base * 100 : null;
+            const ef = sumaPago(v, 'Efectivo'), ya = sumaPago(v, 'Yape/Plin'), ta = sumaPago(v, 'Tarjeta');
+            const unid = v.reduce((a, x) => a + (x.items || []).reduce((b, i) => b + (Number(i.cant) || 1), 0), 0);
+            const hh = {}; v.forEach(x => { const k = new Date(x.ts).getHours(); hh[k] = (hh[k] || 0) + (Number(x.total) || 0); });
+            const kh = Object.keys(hh).reduce((a, b) => hh[b] > hh[a] ? b : a);
+            const turnos = cierres.filter(c => c.inicio >= ini && c.inicio < fin).sort((a, b) => a.inicio - b.inicio)
+                .map(c => ({ a: c.inicio, b: c.fin, ini: c.montoInicial, tot: c.total, n: c.comprobantes.length, est: 'Cerrado' }));
+            if (cajaAbierta && t && t.inicio >= ini && t.inicio < fin) { const h = obtenerHistorico(); turnos.push({ a: t.inicio, b: null, ini: Number(t.montoInicial) || 0, tot: sumTotal(h), n: h.length, est: 'En curso' }); }
+            const montoIni = turnos.reduce((a, x) => a + (Number(x.ini) || 0), 0);
+            // platos, categorías, atención, tipos de comprobante
+            const pl = {}, cat = {}, at = {}, tp = {};
+            v.forEach(x => {
+                (x.items || []).forEach(i => { const k = i.nombre || 'Producto', o = (pl[k] ||= { q: 0, m: 0 }); o.q += Number(i.cant) || 1; o.m += montoItem(i); const c = CATEGORIA_POR_NOMBRE[k] || 'Otros'; cat[c] = (cat[c] || 0) + montoItem(i); });
+                const a = x.atencion || 'No indicado'; (at[a] ||= { v: 0, n: 0 }); at[a].v += Number(x.total) || 0; at[a].n++;
+                const d = x.tipoDoc || 'Sin tipo'; (tp[d] ||= { v: 0, n: 0 }); tp[d].v += Number(x.total) || 0; tp[d].n++;
+            });
+            const fp = Object.entries(pl).sort((a, b) => b[1].q - a[1].q || b[1].m - a[1].m), tq = fp.reduce((a, f) => a + f[1].q, 0), mq = fp.length ? fp[0][1].q : 1;
+            const top = fp.slice(0, 15), resto = fp.slice(15);
+            if (resto.length) top.push([`Otros (${resto.length} platos)`, { q: resto.reduce((a, f) => a + f[1].q, 0), m: resto.reduce((a, f) => a + f[1].m, 0) }]);
+            const filasPl = top.map(([nm, o], i) => `<tr><td>${i + 1}</td><td>${escaparHTML(nm)}</td><td class="r">${o.q}</td><td><span class="p-bar" style="width:${o.q / mq * 38}px"></span>${(o.q / tq * 100).toFixed(1)}%</td><td class="r">${fmt(o.m)}</td></tr>`).join('') || '<tr><td colspan="5">Sin detalle de platos.</td></tr>';
+            const totCat = Object.values(cat).reduce((a, b) => a + b, 0);
+            const tr3 = (obj, f) => Object.entries(obj).sort((a, b) => b[1].v - a[1].v).slice(0, 6).map(f).join('');
+            const mitad = Math.ceil(n / 2);
+            const tablaCo = lista => `<table><thead><tr><th>Hora</th><th>Nro.</th><th>Tipo</th><th>Mesa</th><th>Pago</th><th class="r">Total</th></tr></thead><tbody>${lista.map(x => `<tr><td>${horaTxt(x.ts)}</td><td>${escaparHTML(x.numero)}</td><td>${escaparHTML((x.tipoDoc || '').replace(' de Venta', ''))}</td><td>${escaparHTML(x.mesa)}</td><td>${escaparHTML(x.pago)}</td><td class="r">${fmt(x.total)}</td></tr>`).join('')}</tbody></table>`;
+            const partesPago = [{ n: 'Efectivo', v: ef, c: COL_PAGO['Efectivo'] }, { n: 'Yape/Plin', v: ya, c: COL_PAGO['Yape/Plin'] }, { n: 'Tarjeta', v: ta, c: COL_PAGO['Tarjeta'] }];
+            const kp = (tt, val, sub) => `<div class="p-kpi"><small>${tt}</small><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+            const grafico = svgDia(v, pr, vivo).replace(/#1c2a44/g, '#e2e8f0').replace(/gArea/g, 'gAreaP').replace('min-width:640px', 'min-width:0');
+            const html = `
+                <div class="p-head"><div><h1>🍗 EL CASERO CHICKEN</h1><div style="font-weight:700;font-size:11px">Reporte de ventas del día${vivo ? ' (parcial, caja abierta)' : ''}</div></div>
+                    <div class="p-sub"><b style="text-transform:capitalize;font-size:11px;color:#111">${new Date(ini).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</b><br>Generado: ${new Date().toLocaleString('es-PE')}</div></div>
+                <div class="p-kpis">${kp(vivo ? 'Venta hasta ahora' : 'Total vendido', fmt(total))}${kp('Comprobantes', n)}${kp('Ticket promedio', fmt(total / n))}${kp('Platos vendidos', unid)}${kp('Hora pico', dosDig(kh) + ':00', fmt(hh[kh]))}${kp('vs mismo día sem. pasada', pct === null ? '—' : (pct >= 0 ? '▲ ' : '▼ ') + Math.abs(pct).toFixed(1) + '%', pct === null ? 'sin datos previos' : fmt(base) + ' antes')}</div>
+                <div class="p-box"><h3>Venta acumulada (línea) y venta por hora (barras)${prev_txt(pr)}</h3>${grafico}</div>
+                <div class="p-grid">
+                    <div class="p-box"><h3>Resumen financiero</h3><table><tbody>
+                        <tr><td>Monto inicial de caja</td><td class="r">${fmt(montoIni)}</td></tr><tr><td>Ventas en efectivo</td><td class="r">${fmt(ef)}</td></tr>
+                        <tr><td>Ventas Yape/Plin</td><td class="r">${fmt(ya)}</td></tr><tr><td>Ventas con tarjeta</td><td class="r">${fmt(ta)}</td></tr>
+                        <tr class="tot"><td>TOTAL VENDIDO</td><td class="r">${fmt(total)}</td></tr><tr class="tot"><td>Efectivo esperado en caja</td><td class="r">${fmt(montoIni + ef)}</td></tr></tbody></table>
+                        <h3 style="margin-top:6px">Turnos del día</h3><table><thead><tr><th>Horario</th><th>Estado</th><th class="r">Inicial</th><th class="r">Comp.</th><th class="r">Total</th></tr></thead><tbody>${turnos.map(x => `<tr><td>${horaTxt(x.a)} – ${x.b ? horaTxt(x.b) : 'ahora'}</td><td>${x.est}</td><td class="r">${fmt(x.ini)}</td><td class="r">${x.n}</td><td class="r">${fmt(x.tot)}</td></tr>`).join('') || '<tr><td colspan="5">Sin turnos registrados.</td></tr>'}</tbody></table></div>
+                    <div class="p-box"><h3>Medios de pago</h3><div style="display:flex;gap:10px;align-items:center">${donutSVG(partesPago, fmt(total)).replace('width="140" height="140"', 'width="110" height="110"')}<div style="flex:1">${partesPago.map(p => `<div style="margin:3px 0"><span class="p-bar" style="width:8px;background:${p.c}"></span>${p.n}: <b>${fmt(p.v)}</b> (${total ? (p.v / total * 100).toFixed(1) : 0}%)</div>`).join('')}</div></div>
+                        <h3 style="margin-top:6px">Por tipo de comprobante</h3><table><tbody>${tr3(tp, ([k, d]) => `<tr><td>${escaparHTML(k)}</td><td class="r">${d.n}</td><td class="r">${fmt(d.v)}</td></tr>`)}</tbody></table>
+                        <h3 style="margin-top:6px">Ventas por atención</h3><table><tbody>${tr3(at, ([k, d]) => `<tr><td>${escaparHTML(k)}</td><td class="r">${d.n} comp.</td><td class="r">${fmt(d.v)}</td></tr>`)}</tbody></table></div>
+                </div>
+                <div class="p-grid">
+                    <div class="p-box"><h3>Platos vendidos (${tq} unidades)</h3><table><thead><tr><th>#</th><th>Plato</th><th class="r">Cant.</th><th>% del total</th><th class="r">Ingresos</th></tr></thead><tbody>${filasPl}</tbody></table></div>
+                    <div class="p-box"><h3>Ingresos por categoría</h3><table><thead><tr><th>Categoría</th><th class="r">Ingresos</th><th class="r">%</th></tr></thead><tbody>${Object.entries(cat).sort((a, b) => b[1] - a[1]).map(([k, m]) => `<tr><td>${escaparHTML(k)}</td><td class="r">${fmt(m)}</td><td class="r">${totCat ? (m / totCat * 100).toFixed(1) : 0}%</td></tr>`).join('') || '<tr><td colspan="3">Sin detalle.</td></tr>'}</tbody></table></div>
+                </div>
+                <div class="p-box"><h3>Detalle de comprobantes (${n})</h3><div class="p-2t">${tablaCo(v.slice(0, mitad))}${tablaCo(v.slice(mitad))}</div></div>
+                <div class="p-firmas"><div>Cajero(a)</div><div>Administrador / Dueño</div></div>`;
+            let el = document.getElementById('casero-print');
+            if (!el) { el = document.createElement('div'); el.id = 'casero-print'; document.body.appendChild(el); }
+            el.innerHTML = html;
+            // Ajuste para que quepa en una sola hoja A4
+            el.style.cssText = 'display:block;position:absolute;left:-9999px;top:0;width:730px;zoom:1';
+            const h = el.scrollHeight;
+            el.style.cssText = `zoom:${h > 1010 ? Math.max(.55, 1010 / h).toFixed(3) : 1}`;
+            document.body.classList.add('imprimiendo');
+            const limpiar = () => { document.body.classList.remove('imprimiendo'); el.innerHTML = ''; window.removeEventListener('afterprint', limpiar); };
+            window.addEventListener('afterprint', limpiar);
+            window.print();
+        }
+        const prev_txt = pr => pr.length ? ' · línea punteada = mismo día sem. pasada' : '';
+
+        function verCierre(id, obj) {
+            const c = obj || obtenerCierres().find(x => x.id === id); if (!c) return;
+            const pl = {};
+            c.comprobantes.forEach(x => (x.items || []).forEach(i => { pl[i.nombre] = (pl[i.nombre] || 0) + (Number(i.cant) || 1); }));
+            const totPl = Object.values(pl).reduce((a, b) => a + b, 0);
+            const filasPl = Object.entries(pl).sort((a, b) => b[1] - a[1]).map(([n, q]) => `<tr><td>${escaparHTML(n)}</td><td>${q}</td><td>${(q / totPl * 100).toFixed(1)}%</td></tr>`).join('') || '<tr><td colspan="3">Sin detalle de platos.</td></tr>';
+            const filasCo = [...c.comprobantes].sort((a, b) => a.ts - b.ts).map(x => `<tr><td>${horaTxt(x.ts)}</td><td>${escaparHTML(x.numero)}</td><td>${escaparHTML(x.mesa)}</td><td>${escaparHTML(x.pago)}</td><td>${fmt(x.total)}</td></tr>`).join('') || '<tr><td colspan="5">Sin comprobantes.</td></tr>';
+            const ov = document.createElement('div');
+            ov.id = 'casero-receipt-overlay'; ov.className = 'receipt-overlay';
+            ov.innerHTML = `<section class="receipt-panel" role="dialog" aria-modal="true">
+                <button onclick="cerrarComprobante()" style="float:right;background:transparent;border:0;color:#94a3b8;font-size:24px;cursor:pointer" aria-label="Cerrar">×</button>
+                <h2>🧾 EL CASERO · ${c.parcial ? 'Reporte parcial del turno en curso' : 'Cierre de caja'}</h2>
+                <div class="receipt-meta"><b>Fecha:</b> ${new Date(c.inicio).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}<br>
+                <b>Apertura:</b> ${horaTxt(c.inicio)} · <b>${c.parcial ? 'Hasta' : 'Cierre'}:</b> ${horaTxt(c.fin)}<br>
+                <b>Monto inicial:</b> ${fmt(c.montoInicial)} · <b>Comprobantes:</b> ${c.comprobantes.length}<br><b>Efectivo:</b> ${fmt(c.efectivo)} · <b>Yape/Plin:</b> ${fmt(c.yape)} · <b>Tarjeta:</b> ${fmt(c.tarjeta)}<br>
+                <b>Efectivo esperado en caja:</b> ${fmt(c.montoInicial + c.efectivo)}</div>
+                <div class="receipt-total">Total vendido: ${fmt(c.total)}</div>
+                <div class="print-grid"><div><h4>Platos vendidos</h4><table><thead><tr><th>Plato</th><th>Cant.</th><th>%</th></tr></thead><tbody>${filasPl}</tbody></table></div><div><h4>Comprobantes</h4><table><thead><tr><th>Hora</th><th>Nro.</th><th>Mesa</th><th>Pago</th><th>Total</th></tr></thead><tbody>${filasCo}</tbody></table></div></div>
+                <div class="receipt-actions"><button class="receipt-close" onclick="cerrarComprobante()">Cerrar</button><button class="receipt-print" onclick="imprimirComprobante()">🖨️ Imprimir</button></div></section>`;
+            document.getElementById('casero-receipt-overlay')?.remove();
+            document.body.appendChild(ov);
+            ov.addEventListener('click', e => { if (e.target === ov) cerrarComprobante(); });
+        }
+
+        async function iniciarApp() {
+            mostrarAvisoConexion('Conectando con la base de datos…');
+            if (!sb) {
+                mostrarAvisoConexion('No se pudo cargar la conexión. Revisa tu internet y recarga la página.');
+                return;
+            }
+            let ok = await cargarTodo();
+            while (!ok) {
+                mostrarAvisoConexion('Sin conexión. Reintentando…');
+                await new Promise(r => setTimeout(r, 4000));
+                ok = await cargarTodo();
+            }
+            ocultarAvisoConexion();
+            try {
+                const estadoGuardado = leerLocal('casero_caja_abierta');
+                if (estadoGuardado !== null) cajaAbierta = estadoGuardado === 'true';
+            } catch (error) {}
+            if (cajaAbierta && !obtenerTurno()) {
+                const tsConocidos = obtenerHistorico().map(x => x.ts).filter(Number.isFinite);
+                escribirLocal(K_TURNO, JSON.stringify({ inicio: tsConocidos.length ? Math.min(...tsConocidos) : Date.now(), montoInicial: 0 }));
+            }
+            renderTablaCobros();
+            renderMesas();
+            renderCocina();
+            actualizarCajaView();
+            appIniciada = true;
+            suscribirTiempoReal();
+        }
+        iniciarApp();
+    </script>
+</body>
+</html>
