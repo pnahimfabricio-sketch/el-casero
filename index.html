@@ -2,7 +2,12 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#ea580c">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="El Casero">
     <title>EL CASERO - Sistema POS</title>
     <style>
         :root {
@@ -315,6 +320,111 @@
         tr.fila-caja td { background: rgba(168,85,247,.14); }
         tr.fila-caja td:first-child { border-left: 4px solid #a855f7; }
         .kitchen-order.de-caja { border-left: 5px solid #a855f7 !important; background: rgba(168,85,247,.12) !important; }
+                    /* ===== MODO CELULAR (solo pantalla) ===== */
+        * { -webkit-tap-highlight-color: transparent; }
+        html { -webkit-text-size-adjust: 100%; }
+        button, .mesa-card, .item-plato, .menu-btn { touch-action: manipulation; }
+        .menu-btn .ico { font-size: inherit; }
+        @media screen and (max-width: 768px) {
+            body { font-size: 15px; padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+            input, select, textarea { font-size: 16px !important; }
+
+            /* Encabezado compacto y fijo arriba */
+            header { position: sticky; top: 0; z-index: 500; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; font-size: 15px; gap: 6px; }
+            header > div:last-child { gap: 6px !important; }
+            header button { min-height: 34px; padding: 6px 12px !important; font-size: 12px !important; }
+            #chip-rol { font-size: 12px !important; }
+            #reloj { display: none; }
+
+            /* Menú inferior tipo app */
+            .main-menu { position: fixed; left: 0; right: 0; bottom: 0; z-index: 600; display: flex !important; grid-template-columns: none; padding: 0 0 env(safe-area-inset-bottom); gap: 0; overflow: visible; background: #020617; border-top: 1px solid #23324d; box-shadow: 0 -4px 14px rgba(0,0,0,.45); }
+            .main-menu .menu-btn { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: 8px 2px 7px; font-size: 11px; line-height: 1.15; border-bottom: none; border-top: 3px solid transparent; text-align: center; }
+            .main-menu .menu-btn .ico { font-size: 22px; line-height: 1; }
+            .main-menu .menu-btn .lbl { white-space: normal; }
+            .main-menu .menu-btn:hover, .main-menu .menu-btn.active { background: #111827; border-bottom: none; border-top: 3px solid #f97316; color: #fff; }
+
+            .page-title { padding: 6px 12px; font-size: 11px; position: sticky; top: 0; z-index: 400; }
+            html, body { overflow-x: hidden; max-width: 100%; }
+            .content-container { padding: 10px; min-width: 0; max-width: 100%; }
+            .caja-container, .cobros-grid { grid-template-columns: minmax(0, 1fr) !important; }
+            .caja-container > *, .cobros-grid > *, .card, .caja-box { min-width: 0; max-width: 100%; }
+            .chart-wrapper { flex-direction: column !important; align-items: flex-start; }
+            .card, .caja-box { padding: 12px; border-radius: 12px; }
+            .section-header { font-size: 15px; }
+
+            /* Mesas: grandes y fáciles de tocar */
+            .mesas-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+            .mesa-card { height: 96px !important; padding: 12px !important; border-radius: 14px; }
+            .mesa-card:hover { transform: none; }
+            .mesa-card .num { font-size: 17px; }
+            .mesa-card .estado { font-size: 15px; }
+
+            /* Tablas de Cobros convertidas en tarjetas */
+            .cobros-grid thead { display: none; }
+            .cobros-grid table, .cobros-grid tbody { display: block; width: 100%; }
+            .cobros-grid tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 12px; margin-bottom: 8px; background: #0b1427; border: 1px solid #23324d; border-radius: 12px; }
+            .cobros-grid td { padding: 0; border: none; font-size: 14px; }
+            .cobros-grid td[colspan] { grid-column: 1 / -1; text-align: center; }
+            .cobros-grid tr:hover { background: #0b1427; }
+            .cobros-grid tr.fila-caja { background: rgba(168,85,247,.16); border-left: 5px solid #a855f7; }
+            .cobros-grid tr.fila-caja:hover { background: rgba(168,85,247,.16); }
+            .cobros-grid tr.fila-caja td, .cobros-grid tr.fila-caja td:first-child { background: transparent; border-left: none; }
+            #tabla-pendientes td:nth-child(1) { grid-column: 1; font-size: 17px; }
+            #tabla-pendientes td:nth-child(2) { grid-column: 1; color: #94a3b8; }
+            #tabla-pendientes td:nth-child(3) { grid-column: 2; grid-row: 1 / span 2; text-align: right; font-size: 18px; }
+            #tabla-pendientes td:nth-child(4) { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 6px; }
+            #tabla-pendientes td:nth-child(4) button { flex: 1; min-height: 46px; font-size: 14px; margin: 0; border-radius: 10px; }
+            #tabla-pendientes td:nth-child(4) .btn-cobrar { flex: 1.4; }
+            #tabla-historico td:nth-child(1) { grid-column: 1; font-size: 15px; }
+            #tabla-historico td:nth-child(2) { grid-column: 1; color: #94a3b8; font-size: 12px; }
+            #tabla-historico td:nth-child(3) { grid-column: 2; grid-row: 1; text-align: right; }
+            #tabla-historico td:nth-child(4) { grid-column: 2; grid-row: 2; text-align: right; white-space: nowrap; }
+            #tabla-historico .btn-ver-comprobante { width: 42px; height: 38px; }
+
+            /* Botones cómodos para el dedo */
+            .btn-confirm, .btn-cancel, .btn-caja-accion { min-height: 48px; font-size: 15px; border-radius: 10px; }
+            .btn-cobrar, .btn-cocina { min-height: 40px; }
+            .qty-btn { width: 40px; height: 40px; font-size: 18px; }
+            .btn-mini, .rep-tabs button { min-height: 42px; }
+            .rep-nav { flex-wrap: wrap; gap: 8px; }
+
+            /* Ventanas emergentes como hoja desde abajo */
+            .modal { align-items: flex-end; padding: 0; }
+            .modal-content { max-width: 100%; max-height: 94dvh; overflow-y: auto; border-radius: 18px 18px 0 0; padding: 16px 14px calc(14px + env(safe-area-inset-bottom)); }
+            .modal-header { color: #f8fafc; position: sticky; top: -16px; background: inherit; padding-top: 4px; z-index: 2; font-size: 17px; }
+            .modal-header button { font-size: 28px !important; width: 44px; height: 44px; }
+            .modal-footer { position: sticky; bottom: calc(-14px - env(safe-area-inset-bottom)); background: #111c31; padding: 10px 0 2px; margin-top: 10px; z-index: 2; }
+            .modal-footer button { flex: 1; }
+
+            /* Tomar pedido: lista de platos arriba, comanda abajo */
+            .modal-content.wide { height: 94dvh; max-height: 94dvh; overflow: hidden; }
+            .carta-layout { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; min-height: 0; }
+            .lista-productos { max-height: none; min-height: 0; padding-right: 2px; -webkit-overflow-scrolling: touch; }
+            .item-plato { padding: 14px 12px; font-size: 14px; border-radius: 10px; }
+            .item-plato:hover { transform: none; }
+            .comanda-box { padding: 10px; max-height: 36dvh; overflow: hidden; }
+            .comanda-items { max-height: 17dvh; -webkit-overflow-scrolling: touch; }
+            .comanda-row { font-size: 14px; padding: 8px 0; }
+            .modal-content.wide .modal-footer { position: static; margin-top: 8px; }
+
+            /* Cocina y reportes */
+            .kitchen-order { padding: 14px; font-size: 15px; }
+            .kitchen-order ul { line-height: 2; }
+            .rep-grid { grid-template-columns: minmax(0, 1fr); }
+            .rep-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            #seccion-caja svg { max-width: 100%; height: auto; }
+            #seccion-caja { overflow-x: hidden; }
+            .metric-big { font-size: 30px; }
+
+            /* Comprobante en pantalla */
+            .receipt-overlay { align-items: flex-end; padding: 0; }
+            .receipt-panel { width: 100%; max-height: 94dvh; border-radius: 18px 18px 0 0; padding: 16px 14px calc(16px + env(safe-area-inset-bottom)); }
+            .receipt-actions button { flex: 1; min-height: 48px; }
+        }
+        .modal-header { color: #f8fafc; }
+        @media (hover: none) {
+            .mesa-card:hover, .item-plato:hover, .btn-ver-comprobante:hover { transform: none; }
+        }
     </style>
 </head>
 <body>
@@ -331,10 +441,10 @@
     </header>
 
     <div class="main-menu">
-        <button class="menu-btn active" id="btn-pedidos" onclick="mostrarSeccion('pedidos')">🍽️ Salón</button>
-        <button class="menu-btn" id="btn-cocina" onclick="mostrarSeccion('cocina')">🍳 Cocina</button>
-        <button class="menu-btn" id="btn-cobros" onclick="mostrarSeccion('cobros')">💳 Cobros</button>
-        <button class="menu-btn" id="btn-caja" onclick="mostrarSeccion('caja')">📥 Turno y reportes</button>
+        <button class="menu-btn active" id="btn-pedidos" onclick="mostrarSeccion('pedidos')"><span class="ico">🍽️</span><span class="lbl">Salón</span></button>
+        <button class="menu-btn" id="btn-cocina" onclick="mostrarSeccion('cocina')"><span class="ico">🍳</span><span class="lbl">Cocina</span></button>
+        <button class="menu-btn" id="btn-cobros" onclick="mostrarSeccion('cobros')"><span class="ico">💳</span><span class="lbl">Cobros</span></button>
+        <button class="menu-btn" id="btn-caja" onclick="mostrarSeccion('caja')"><span class="ico">📥</span><span class="lbl">Turno y reportes</span></button>
     </div>
 
     <div class="page-title">Módulo Actual > <span id="breadcrumb-text">Control de Cobros y Ventas</span> · <span id="estado-conexion" style="color:#64748b;">Conectando…</span></div>
@@ -1628,16 +1738,16 @@
                 let elegido = null;
                 const ov = document.createElement('div');
                 ov.id = 'casero-login';
-                ov.style.cssText = 'position:fixed;inset:0;z-index:99998;background:#0b1220;display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif;';
-                ov.innerHTML = `<div style="background:#111c33;border:1px solid #1e2d4d;border-radius:14px;padding:22px;width:100%;max-width:340px;color:#e2e8f0;">
+                ov.style.cssText = 'position:fixed;inset:0;z-index:99998;background:#0b1220;display:flex;justify-content:center;padding:16px;overflow-y:auto;font-family:system-ui,sans-serif;';
+                ov.innerHTML = `<div style="background:#111c33;border:1px solid #1e2d4d;border-radius:14px;padding:22px;width:100%;max-width:340px;color:#e2e8f0;margin:auto;">
                     <h2 style="margin:0 0 4px;font-size:20px;">🍗 EL CASERO · POS</h2>
                     <p style="margin:0 0 12px;color:#94a3b8;font-size:14px;">Elige tu perfil e ingresa tu PIN</p>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
-                        ${Object.keys(ROLES).map(r => `<button type="button" data-rol="${r}" style="padding:12px 6px;border-radius:10px;border:2px solid #1e2d4d;background:#0b1220;color:#e2e8f0;font-size:14px;font-weight:700;cursor:pointer;">${ICONOS_ROL[r]} ${ROLES[r].nombre}</button>`).join('')}
+                        ${Object.keys(ROLES).map(r => `<button type="button" data-rol="${r}" style="padding:16px 6px;min-height:52px;border-radius:10px;border:2px solid #1e2d4d;background:#0b1220;color:#e2e8f0;font-size:15px;font-weight:700;cursor:pointer;">${ICONOS_ROL[r]} ${ROLES[r].nombre}</button>`).join('')}
                     </div>
-                    <input id="login-pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #1e2d4d;background:#0b1220;color:#fff;font-size:18px;text-align:center;letter-spacing:6px;">
+                    <input id="login-pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" style="width:100%;box-sizing:border-box;padding:14px;border-radius:10px;border:1px solid #1e2d4d;background:#0b1220;color:#fff;font-size:20px;text-align:center;letter-spacing:6px;">
                     <div id="login-msg" style="min-height:20px;margin:8px 0;color:#f87171;font-size:13px;text-align:center;"></div>
-                    <button id="login-ok" type="button" style="width:100%;padding:12px;border:0;border-radius:10px;background:#ea580c;color:#fff;font-size:16px;font-weight:800;cursor:pointer;">Entrar</button>
+                    <button id="login-ok" type="button" style="width:100%;padding:15px;min-height:52px;border:0;border-radius:10px;background:#ea580c;color:#fff;font-size:17px;font-weight:800;cursor:pointer;">Entrar</button>
                 </div>`;
                 document.body.appendChild(ov);
                 const msg = ov.querySelector('#login-msg'), pin = ov.querySelector('#login-pin'), ok = ov.querySelector('#login-ok');
@@ -1739,7 +1849,7 @@
                 .c { text-align: center; } .mesa { font-size: 26px; text-align: center; margin: 4px 0; }
                 hr { border: 0; border-top: 2px dashed #000; margin: 6px 0; }
                 .it { font-size: 16px; margin: 4px 0; } .anu { font-size: 15px; text-align: center; margin: 6px 0 2px; }
-            </style></head><body>
+    </style></head><body>
                 <h1>${titulo}</h1>
                 <div class="c">${escaparHTML(d.tipo || '')}</div>
                 <div class="mesa">${escaparHTML((d.mesa || '').toUpperCase())}</div>
