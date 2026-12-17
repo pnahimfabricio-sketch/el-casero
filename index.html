@@ -309,6 +309,12 @@
             .mesas-grid { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
             .mesa-card { height: 86px !important; padding: 8px !important; }
         }
+            /* Pedidos tomados por Caja (solo en pantalla, no en impresión) */
+        .mesa-card.ocupada.de-caja { background: linear-gradient(135deg, #a855f7, #6b21a8) !important; }
+        .tag-caja { display:inline-block; background:#7e22ce; color:#fff; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; }
+        tr.fila-caja td { background: rgba(168,85,247,.14); }
+        tr.fila-caja td:first-child { border-left: 4px solid #a855f7; }
+        .kitchen-order.de-caja { border-left: 5px solid #a855f7 !important; background: rgba(168,85,247,.12) !important; }
     </style>
 </head>
 <body>
@@ -835,14 +841,14 @@
         function renderCocina() {
             const cont = document.getElementById('lista-cocina');
             const pedidos = obtenerPedidosActivos()
-                .map(p => ({ mesa: p.mesa, platos: (p.items || []).filter(i => !esBebida(i)) }))
+                .map(p => ({ mesa: p.mesa, deCaja: p.atencion === 'Caja', platos: (p.items || []).filter(i => !esBebida(i)) }))
                 .filter(p => p.platos.length);
             if (!pedidos.length) {
                 cont.innerHTML = '<p style="padding:18px;text-align:center;color:#94a3b8;">No hay pedidos en cocina.</p>';
                 return;
             }
             cont.innerHTML = pedidos.map(p =>
-                `<div class="kitchen-order"><b>${escaparHTML(p.mesa)}</b><ul>${p.platos.map(i => `<li>${i.cant} × ${escaparHTML(i.nombre)}</li>`).join('')}</ul><button class="btn-cocina" onclick="imprimirComandaCocina('${p.mesa}')">🖨️ Reimprimir</button></div>`
+                `<div class="kitchen-order${p.deCaja ? ' de-caja' : ''}"><b>${escaparHTML(p.mesa)}</b>${p.deCaja ? ' <span class="tag-caja">💳 Caja</span>' : ''}<ul>${p.platos.map(i => `<li>${i.cant} × ${escaparHTML(i.nombre)}</li>`).join('')}</ul><button class="btn-cocina" onclick="imprimirComandaCocina('${p.mesa}')">🖨️ Reimprimir</button></div>`
             ).join('');
         }
 
@@ -851,7 +857,7 @@
             const historico = obtenerHistorico();
             document.getElementById('tabla-pendientes').innerHTML = pActivos.length === 0 ? 
                 `<tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:15px;">Sin mesas pendientes en salón</td></tr>` :
-                pActivos.map(p => `<tr><td><b>${p.mesa}</b></td><td>${p.atencion}</td><td><b>S/ ${p.total.toFixed(2)}</b></td><td><button class="btn-cocina" onclick="reenviarACocina('${p.mesa}')">🍳 Reenviar</button><button class="btn-cobrar" onclick="abrirModalCobro(${p.id})">Cobrar</button></td></tr>`).join('');
+                pActivos.map(p => `<tr class="${p.atencion === 'Caja' ? 'fila-caja' : ''}"><td><b>${p.mesa}</b></td><td>${p.atencion === 'Caja' ? '<span class="tag-caja">💳 Caja</span>' : p.atencion}</td><td><b>S/ ${p.total.toFixed(2)}</b></td><td><button class="btn-cocina" onclick="reenviarACocina('${p.mesa}')">🍳 Reenviar</button><button class="btn-cobrar" onclick="abrirModalCobro(${p.id})">Cobrar</button></td></tr>`).join('');
 
             document.getElementById('tabla-historico').innerHTML = historico.length === 0 ?
                 `<tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:15px;">Sin ventas registradas hoy</td></tr>` :
@@ -866,7 +872,7 @@
                 const m = `Mesa ${i}`;
                 const ped = pActivos.find(p => p.mesa === m);
                 const card = document.createElement('div');
-                card.className = `mesa-card ${ped ? 'ocupada' : 'libre'}`;
+                card.className = `mesa-card ${ped ? 'ocupada' : 'libre'}${ped && ped.atencion === 'Caja' ? ' de-caja' : ''}`;
                 card.innerHTML = `<div class="num">📍 ${m}</div><div class="estado">${ped ? 'S/ ' + ped.total.toFixed(2) : 'LIBRE'}</div>`;
                 card.onclick = () => abrirModalCarta(m);
                 grid.appendChild(card);
@@ -947,7 +953,7 @@
                 let total = comandaTemporal.reduce((a, b) => a + (b.precio * b.cant), 0);
                 let ex = pActivos.find(p => p.mesa === mesaEnEdicion);
                 if (ex) { ex.items = comandaTemporal; ex.total = total; }
-                else { pActivos.push({ id: Date.now(), mesa: mesaEnEdicion, atencion: "Mozo Salón", items: comandaTemporal, total }); }
+                else { pActivos.push({ id: Date.now(), mesa: mesaEnEdicion, atencion: (rolActual === 'caja' ? 'Caja' : "Mozo Salón"), items: comandaTemporal, total }); }
             }
             guardarPedidosActivos(pActivos);
             generarTrabajosImpresion(mesaEnEdicion, itemsPrevios, comandaTemporal, !previo);
