@@ -303,13 +303,25 @@
             body.imprimiendo #casero-print { display:block !important; }
             body.imprimiendo #casero-print * { visibility:visible !important; }
         }
+        @media (max-width: 480px) {
+            .content-container { padding: 10px; }
+            .card { padding: 12px; }
+            .mesas-grid { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
+            .mesa-card { height: 86px !important; padding: 8px !important; }
+        }
     </style>
 </head>
 <body>
 
     <header>
         <div>🍗 EL CASERO · POS</div>
-        <div style="font-size: 12px; opacity: 0.95;" id="reloj">--:--:--</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+            <span id="chip-rol" style="display:none;font-size:12px;font-weight:700;background:rgba(0,0,0,.25);padding:4px 10px;border-radius:999px;"></span>
+            <button id="btn-autoprint" onclick="toggleAutoImprimir()" style="display:none;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;background:rgba(0,0,0,.25);">🖨️ Auto: OFF</button>
+            <button id="btn-prueba-imp" onclick="imprimirPrueba()" style="display:none;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;background:rgba(0,0,0,.25);">Prueba</button>
+            <button id="btn-salir" onclick="salirUsuario()" style="display:none;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;background:rgba(0,0,0,.25);">Salir</button>
+            <div style="font-size: 12px; opacity: 0.95;" id="reloj">--:--:--</div>
+        </div>
     </header>
 
     <div class="main-menu">
@@ -447,7 +459,7 @@
             </div>
             <div class="modal-footer">
                 <button class="btn-cancel" onclick="cerrarModal('modal-carta')">Cancelar</button>
-                <button class="btn-confirm" onclick="guardarYEnviarPedidoMozo()">Enviar a Caja 🚀</button>
+                <button class="btn-confirm" onclick="guardarYEnviarPedidoMozo()">Enviar pedido 🚀</button>
             </div>
         </div>
     </div>
@@ -560,6 +572,8 @@
         let mesaEnEdicion = null;
         let comandaTemporal = [];
         let pedidoACobrar = null;
+        let existiaAlAbrir = false, firmaAlAbrir = '';
+        function firmaItems(items) { return (items || []).map(i => `${i.id}:${Number(i.cant) || 0}`).sort().join('|'); }
 
         // ===== Datos compartidos en Supabase (mozos y caja ven lo mismo en tiempo real) =====
         const SUPABASE_URL = 'https://gqcqoaxdcjahvxmgogdr.supabase.co';
@@ -597,11 +611,13 @@
         // Lecturas y escrituras con la misma interfaz de antes
         function leerLocal(clave) {
             const t = TABLAS[clave];
+            if (t && t.lista === 'cierres') { if (cierresStr === null) cierresStr = JSON.stringify(C.cierres); return cierresStr; }
             if (t) return JSON.stringify(C[t.lista]);
             const e = ESTADO_CLAVES[clave];
             if (e) return (e in C.estado) ? JSON.stringify(C.estado[e]) : null;
             return null;
         }
+        let cierresStr = null; // copia en texto de los cierres (evita rehacerla en cada lectura)
         function escribirLocal(clave, valor) {
             versionLocal++;
             const t = TABLAS[clave];
@@ -619,6 +635,7 @@
                 });
                 const del = C[t.lista].filter(o => !vistos.has(String(o[t.pk]))).map(o => o[t.pk]);
                 C[t.lista] = nuevo;
+                if (t.lista === 'cierres') cierresStr = null;
                 if (up.length || del.length) encolar({ t: t.t, pk: t.pk, up, del });
                 return;
             }
@@ -683,28 +700,47 @@
             if (!sb) return false;
             const v0 = versionLocal;
             try {
-                const [p, h, c, e] = await Promise.all([
-                    sb.from('pedidos_activos').select('data').limit(5000),
-                    sb.from('historico').select('data').limit(5000),
-                    sb.from('cierres').select('data').limit(5000),
+                const [p, h, e] = await Promise.all([
+                    sb.from('pedidos_activos').select('data').limit(1000),
+                    sb.from('historico').select('data').limit(1000),
                     sb.from('estado').select('clave,valor')
                 ]);
-                for (const r of [p, h, c, e]) if (r.error) throw r.error;
+                for (const r of [p, h, e]) if (r.error) throw r.error;
                 setConexion(true);
                 // Si hubo cambios locales mientras se descargaba, se descarta para no pisarlos
                 if (v0 !== versionLocal || cola.length || enviando) return true;
-                const antes = JSON.stringify(C);
+                const antes = JSON.stringify([C.pedidos, C.historico, C.estado]);
                 C.pedidos = p.data.map(r => r.data);
                 C.historico = h.data.map(r => r.data);
-                C.cierres = c.data.map(r => r.data);
                 C.estado = {};
                 e.data.forEach(r => { C.estado[r.clave] = r.valor; });
                 ordenar();
-                if (appIniciada && JSON.stringify(C) !== antes) refrescarVistas();
+                if (appIniciada && JSON.stringify([C.pedidos, C.historico, C.estado]) !== antes) refrescarVistas();
                 return true;
             } catch (error) {
                 console.error('Error al leer de Supabase:', (error && (error.message || JSON.stringify(error))) || error);
                 setConexion(false);
+                return false;
+            }
+        }
+
+        // Los cierres (reportes) solo los descargan Caja y Administrador: últimos 400 turnos
+        let ultimaCargaCierres = 0;
+        function necesitaCierres() { return !!rolActual && ROLES[rolActual].secciones.includes('caja'); }
+        async function cargarCierres() {
+            if (!sb || !necesitaCierres()) return true;
+            const v0 = versionLocal;
+            try {
+                const r = await sb.from('cierres').select('data').order('id', { ascending: false }).limit(400);
+                if (r.error) throw r.error;
+                if (v0 !== versionLocal || cola.length || enviando) return true;
+                C.cierres = r.data.map(x => x.data).sort((a, b) => a.id - b.id);
+                cierresStr = null;
+                ultimaCargaCierres = Date.now();
+                if (appIniciada) refrescarVistas();
+                return true;
+            } catch (error) {
+                console.error('Error al leer cierres:', (error && error.message) || error);
                 return false;
             }
         }
@@ -732,6 +768,7 @@
                 const i = C[t.lista].findIndex(x => String(x[t.pk]) === String(o[t.pk]));
                 if (i >= 0) C[t.lista][i] = o; else C[t.lista].push(o);
             }
+            if (t.lista === 'cierres') cierresStr = null;
             ordenar();
         }
 
@@ -740,6 +777,7 @@
             const canal = sb.channel('casero-pos');
             [['pedidos_activos', 'casero_pedidos_activos'], ['historico', 'casero_historico'], ['cierres', 'casero_cierres']].forEach(([tabla, clave]) => {
                 canal.on('postgres_changes', { event: '*', schema: 'public', table: tabla }, payload => {
+                    if (clave === 'casero_cierres' && !necesitaCierres()) return;
                     aplicarCambioTabla(clave, payload);
                     refrescarVistas();
                 });
@@ -748,7 +786,11 @@
                 if (payload.eventType !== 'DELETE' && payload.new) C.estado[payload.new.clave] = payload.new.valor;
                 refrescarVistas();
             });
-            canal.subscribe(status => { if (status === 'SUBSCRIBED') cargarTodo(); });
+            canal.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'impresiones' }, payload => {
+                const r = payload.new;
+                if (autoImprimir && r && r.impreso === false && r.area === areaDelRol()) reclamarYImprimir(r);
+            });
+            canal.subscribe(status => { if (status === 'SUBSCRIBED') { cargarTodo(); procesarPendientes(); if (Date.now() - ultimaCargaCierres > 20000) cargarCierres(); } });
         }
 
         // Pantalla de espera mientras se conecta
@@ -766,7 +808,7 @@
 
         window.addEventListener('online', () => { enviar(); cargarTodo(); });
         document.addEventListener('visibilitychange', () => { if (!document.hidden && appIniciada) { enviar(); cargarTodo(); } });
-        setInterval(() => { if (appIniciada && !cola.length && !enviando) cargarTodo(); }, 30000);
+        setInterval(() => { if (appIniciada && !cola.length && !enviando) cargarTodo(); }, 15000);
         window.addEventListener('beforeunload', (e) => {
             if (cola.length) { e.preventDefault(); e.returnValue = ''; }
         });
@@ -775,6 +817,7 @@
 
 
         function mostrarSeccion(sec) {
+            if (rolActual && !ROLES[rolActual].secciones.includes(sec)) return;
             ['cobros','pedidos','cocina','caja'].forEach(s => {
                 const el = document.getElementById('seccion-' + s);
                 if (el) el.style.display = s === sec ? (s === 'cobros' || s === 'caja' ? 'grid' : 'block') : 'none';
@@ -791,13 +834,15 @@
 
         function renderCocina() {
             const cont = document.getElementById('lista-cocina');
-            const pedidos = obtenerPedidosActivos();
+            const pedidos = obtenerPedidosActivos()
+                .map(p => ({ mesa: p.mesa, platos: (p.items || []).filter(i => !esBebida(i)) }))
+                .filter(p => p.platos.length);
             if (!pedidos.length) {
                 cont.innerHTML = '<p style="padding:18px;text-align:center;color:#94a3b8;">No hay pedidos en cocina.</p>';
                 return;
             }
             cont.innerHTML = pedidos.map(p =>
-                `<div class="kitchen-order"><b>${p.mesa}</b><span>Total: S/ ${Number(p.total).toFixed(2)}</span><ul>${p.items.map(i => `<li>${i.cant} × ${i.nombre}</li>`).join('')}</ul><button class="btn-cocina" onclick="imprimirComandaCocina('${p.mesa}')">Ver comanda</button></div>`
+                `<div class="kitchen-order"><b>${escaparHTML(p.mesa)}</b><ul>${p.platos.map(i => `<li>${i.cant} × ${escaparHTML(i.nombre)}</li>`).join('')}</ul><button class="btn-cocina" onclick="imprimirComandaCocina('${p.mesa}')">🖨️ Reimprimir</button></div>`
             ).join('');
         }
 
@@ -806,7 +851,7 @@
             const historico = obtenerHistorico();
             document.getElementById('tabla-pendientes').innerHTML = pActivos.length === 0 ? 
                 `<tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:15px;">Sin mesas pendientes en salón</td></tr>` :
-                pActivos.map(p => `<tr><td><b>${p.mesa}</b></td><td>${p.atencion}</td><td><b>S/ ${p.total.toFixed(2)}</b></td><td><button class="btn-cocina" onclick="imprimirComandaCocina('${p.mesa}')">🍳 Cocina</button><button class="btn-cobrar" onclick="abrirModalCobro(${p.id})">Cobrar</button></td></tr>`).join('');
+                pActivos.map(p => `<tr><td><b>${p.mesa}</b></td><td>${p.atencion}</td><td><b>S/ ${p.total.toFixed(2)}</b></td><td><button class="btn-cocina" onclick="reenviarACocina('${p.mesa}')">🍳 Reenviar</button><button class="btn-cobrar" onclick="abrirModalCobro(${p.id})">Cobrar</button></td></tr>`).join('');
 
             document.getElementById('tabla-historico').innerHTML = historico.length === 0 ?
                 `<tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:15px;">Sin ventas registradas hoy</td></tr>` :
@@ -829,13 +874,14 @@
         }
 
         function abrirModalCarta(mesa) {
-            if (!cajaAbierta) { alert('⚠️ La caja está cerrada. Debe abrir turno en la sección Caja.'); return; }
+            if (!cajaAbierta) { alert('⚠️ La caja está cerrada. Pide a caja que abra el turno.'); return; }
             mesaEnEdicion = mesa;
             document.getElementById('modal-carta-titulo').innerText = `Comanda - ${mesa}`;
             document.getElementById('comanda-mesa-label').innerText = mesa;
             const pActivos = obtenerPedidosActivos();
             const ex = pActivos.find(p => p.mesa === mesa);
             comandaTemporal = ex ? JSON.parse(JSON.stringify(ex.items)) : [];
+            existiaAlAbrir = !!ex; firmaAlAbrir = firmaItems(ex ? ex.items : []);
             renderCartaVisual();
             renderComandaVisual();
             document.getElementById('modal-carta').style.display = 'flex';
@@ -888,6 +934,13 @@
 
         function guardarYEnviarPedidoMozo() {
             let pActivos = obtenerPedidosActivos();
+            const previo = pActivos.find(p => p.mesa === mesaEnEdicion);
+            const itemsPrevios = previo ? JSON.parse(JSON.stringify(previo.items || [])) : [];
+            if (!!previo !== existiaAlAbrir || firmaItems(previo ? previo.items : []) !== firmaAlAbrir) {
+                alert('⚠️ Esta mesa cambió mientras la editabas (otro mozo la modificó o ya fue cobrada). Se recargó la mesa: revisa y vuelve a enviar.');
+                abrirModalCarta(mesaEnEdicion);
+                return;
+            }
             if (comandaTemporal.length === 0) {
                 pActivos = pActivos.filter(p => p.mesa !== mesaEnEdicion);
             } else {
@@ -897,19 +950,11 @@
                 else { pActivos.push({ id: Date.now(), mesa: mesaEnEdicion, atencion: "Mozo Salón", items: comandaTemporal, total }); }
             }
             guardarPedidosActivos(pActivos);
+            generarTrabajosImpresion(mesaEnEdicion, itemsPrevios, comandaTemporal, !previo);
             cerrarModal('modal-carta');
             renderMesas();
             renderTablaCobros();
-            alert('🚀 ¡Comanda enviada a caja con éxito!');
-        }
-
-        function imprimirComandaCocina(mesa) {
-            const pActivos = obtenerPedidosActivos();
-            const ped = pActivos.find(p => p.mesa === mesa);
-            if (!ped) return;
-            let texto = `--- COMANDA COCINA ---\n${mesa}\nHora: ${new Date().toLocaleTimeString()}\n----------------------\n`;
-            ped.items.forEach(i => { texto += `${i.cant}x ${i.nombre}\n`; });
-            alert(texto);
+            alert('🚀 ¡Comanda enviada con éxito!');
         }
 
         function abrirModalCobro(id) {
@@ -975,6 +1020,17 @@
         function confirmarCobroCaja() {
             if (!pedidoACobrar) return;
             if (!cajaAbierta) { alert('La caja está cerrada. Abre el turno en "Turno y reportes" para cobrar.'); return; }
+            const actual = obtenerPedidosActivos().find(p => p.id === pedidoACobrar.id);
+            if (!actual) {
+                alert('Este pedido ya fue cobrado o anulado desde otro dispositivo.');
+                cerrarModal('modal-cobrar'); pedidoACobrar = null; renderTablaCobros();
+                return;
+            }
+            if (firmaItems(actual.items) !== firmaItems(pedidoACobrar.items)) {
+                alert('⚠️ El pedido cambió mientras cobrabas (el mozo agregó o quitó algo). Se actualizó el total: revisa y vuelve a cobrar.');
+                abrirModalCobro(actual.id);
+                return;
+            }
             let medio = document.getElementById('select-medio-pago').value;
             let tipoDoc = document.getElementById('select-tipo-comprobante').value;
             let doc = document.getElementById('input-doc-cliente').value.trim();
@@ -1543,6 +1599,248 @@
             ov.addEventListener('click', e => { if (e.target === ov) cerrarComprobante(); });
         }
 
+        // ===== Perfiles de acceso (PIN) =====
+        const ROLES = {
+            mozo:   { nombre: 'Mozo',          secciones: ['pedidos'],                           inicio: 'pedidos', area: null },
+            cocina: { nombre: 'Cocina',        secciones: ['cocina'],                            inicio: 'cocina',  area: 'cocina' },
+            caja:   { nombre: 'Caja',          secciones: ['cobros', 'caja'],                    inicio: 'cobros',  area: 'caja' },
+            admin:  { nombre: 'Administrador', secciones: ['pedidos', 'cocina', 'cobros', 'caja'], inicio: 'caja',  area: 'caja' }
+        };
+        const ICONOS_ROL = { mozo: '🍽️', cocina: '🍳', caja: '💳', admin: '🔑' };
+        let rolActual = null;
+        let autoImprimir = false;
+        const TICKET_MM = 72; // ancho imprimible de la ticketera (papel de 80 mm). Para papel de 58 mm usar 48.
+
+        function guardarRolLocal(rol) { try { if (rol) localStorage.setItem('casero_rol', rol); else localStorage.removeItem('casero_rol'); } catch (e) {} }
+        function rolGuardado() {
+            try { const r = localStorage.getItem('casero_rol'); return ROLES[r] ? r : null; } catch (e) { return null; }
+        }
+        function areaDelRol() { return rolActual ? ROLES[rolActual].area : null; }
+
+        function pedirLogin() {
+            return new Promise(resolve => {
+                let elegido = null;
+                const ov = document.createElement('div');
+                ov.id = 'casero-login';
+                ov.style.cssText = 'position:fixed;inset:0;z-index:99998;background:#0b1220;display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif;';
+                ov.innerHTML = `<div style="background:#111c33;border:1px solid #1e2d4d;border-radius:14px;padding:22px;width:100%;max-width:340px;color:#e2e8f0;">
+                    <h2 style="margin:0 0 4px;font-size:20px;">🍗 EL CASERO · POS</h2>
+                    <p style="margin:0 0 12px;color:#94a3b8;font-size:14px;">Elige tu perfil e ingresa tu PIN</p>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
+                        ${Object.keys(ROLES).map(r => `<button type="button" data-rol="${r}" style="padding:12px 6px;border-radius:10px;border:2px solid #1e2d4d;background:#0b1220;color:#e2e8f0;font-size:14px;font-weight:700;cursor:pointer;">${ICONOS_ROL[r]} ${ROLES[r].nombre}</button>`).join('')}
+                    </div>
+                    <input id="login-pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #1e2d4d;background:#0b1220;color:#fff;font-size:18px;text-align:center;letter-spacing:6px;">
+                    <div id="login-msg" style="min-height:20px;margin:8px 0;color:#f87171;font-size:13px;text-align:center;"></div>
+                    <button id="login-ok" type="button" style="width:100%;padding:12px;border:0;border-radius:10px;background:#ea580c;color:#fff;font-size:16px;font-weight:800;cursor:pointer;">Entrar</button>
+                </div>`;
+                document.body.appendChild(ov);
+                const msg = ov.querySelector('#login-msg'), pin = ov.querySelector('#login-pin'), ok = ov.querySelector('#login-ok');
+                ov.querySelectorAll('[data-rol]').forEach(b => b.addEventListener('click', () => {
+                    elegido = b.dataset.rol;
+                    ov.querySelectorAll('[data-rol]').forEach(x => x.style.borderColor = x === b ? '#ea580c' : '#1e2d4d');
+                    msg.innerText = ''; pin.focus();
+                }));
+                async function entrar() {
+                    if (!elegido) { msg.innerText = 'Elige tu perfil primero.'; return; }
+                    if (!pin.value) { msg.innerText = 'Escribe tu PIN.'; return; }
+                    ok.disabled = true; msg.innerText = '';
+                    try {
+                        const { data, error } = await sb.rpc('verificar_pin', { p_rol: elegido, p_pin: pin.value });
+                        if (error) throw error;
+                        if (data === true) {
+                            guardarRolLocal(elegido);
+                            ov.remove();
+                            resolve(elegido);
+                            return;
+                        }
+                        msg.innerText = 'PIN incorrecto.';
+                        pin.value = ''; pin.focus();
+                    } catch (error) {
+                        console.error('Error al verificar PIN:', (error && error.message) || error);
+                        const falta = error && (error.code === 'PGRST202' || /verificar_pin/.test(error.message || ''));
+                        msg.innerText = falta ? 'Falta ejecutar el script casero_fase2.sql en Supabase.' : 'No se pudo verificar el PIN. Revisa tu conexión.';
+                    }
+                    ok.disabled = false;
+                }
+                ok.addEventListener('click', entrar);
+                pin.addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
+            });
+        }
+
+        function aplicarRol(rol) {
+            rolActual = rol;
+            const cfg = ROLES[rol];
+            ['pedidos', 'cocina', 'cobros', 'caja'].forEach(s => {
+                const btn = document.getElementById('btn-' + s);
+                if (btn) btn.style.display = cfg.secciones.includes(s) ? '' : 'none';
+            });
+            const menu = document.querySelector('.main-menu');
+            if (menu) menu.style.display = cfg.secciones.length > 1 ? '' : 'none';
+            const chip = document.getElementById('chip-rol');
+            chip.innerText = `${ICONOS_ROL[rol]} ${cfg.nombre}`; chip.style.display = '';
+            document.getElementById('btn-salir').style.display = '';
+            const tieneArea = !!cfg.area;
+            document.getElementById('btn-autoprint').style.display = tieneArea ? '' : 'none';
+            document.getElementById('btn-prueba-imp').style.display = tieneArea ? '' : 'none';
+            try { autoImprimir = tieneArea && localStorage.getItem('casero_autoprint') === '1'; } catch (e) { autoImprimir = false; }
+            actualizarBotonAuto();
+        }
+        function salirUsuario() { guardarRolLocal(null); location.reload(); }
+
+        // ===== Comandas por área: cocina (platos) y caja (bebidas) =====
+        const CAT_POR_ID = {};
+        Object.entries(CARTA).forEach(([cat, platos]) => platos.forEach(p => { CAT_POR_ID[p.id] = cat; }));
+        function categoriaDe(item) { return CAT_POR_ID[item.id] || CATEGORIA_POR_NOMBRE[item.nombre] || ''; }
+        function esBebida(item) { return categoriaDe(item) === 'Bebidas'; }
+        function horaCorta() { return new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }); }
+
+        // Compara lo anterior con lo nuevo y manda a cada área solo lo que cambió
+        function generarTrabajosImpresion(mesa, itemsPrev, itemsNuevos, esNuevo) {
+            const mapa = new Map();
+            (itemsPrev || []).forEach(i => {
+                const m = mapa.get(i.id) || { nombre: i.nombre, ant: 0, nue: 0 };
+                m.ant += Number(i.cant) || 0; mapa.set(i.id, m);
+            });
+            (itemsNuevos || []).forEach(i => {
+                const m = mapa.get(i.id) || { nombre: i.nombre, ant: 0, nue: 0 };
+                m.nue += Number(i.cant) || 0; mapa.set(i.id, m);
+            });
+            const porArea = { cocina: { nuevos: [], anulados: [] }, caja: { nuevos: [], anulados: [] } };
+            mapa.forEach((m, id) => {
+                const d = m.nue - m.ant;
+                if (!d) return;
+                const area = esBebida({ id, nombre: m.nombre }) ? 'caja' : 'cocina';
+                (d > 0 ? porArea[area].nuevos : porArea[area].anulados).push({ nombre: m.nombre, cant: Math.abs(d) });
+            });
+            const hora = horaCorta();
+            const filas = [];
+            Object.entries(porArea).forEach(([area, g], idx) => {
+                if (!g.nuevos.length && !g.anulados.length) return;
+                filas.push({ id: Date.now() * 10 + idx + 1, area, impreso: false,
+                    data: { mesa, mozo: 'Mozo Salón', hora, tipo: esNuevo ? 'NUEVO PEDIDO' : 'ADICIONAL', nuevos: g.nuevos, anulados: g.anulados } });
+            });
+            if (filas.length) encolar({ t: 'impresiones', pk: 'id', up: filas, del: [] });
+        }
+
+        function htmlTicket(area, d) {
+            const titulo = area === 'cocina' ? 'COCINA' : 'BEBIDAS · CAJA';
+            const lineas = arr => arr.map(i => `<div class="it"><b>${Number(i.cant) || 0}</b> x ${escaparHTML(i.nombre)}</div>`).join('');
+            return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+                @page { size: ${TICKET_MM}mm auto; margin: 0; }
+                html, body { margin: 0; padding: 0; background: #fff; color: #000; }
+                body { width: ${TICKET_MM - 4}mm; margin: 0 auto; padding: 2mm 0 8mm; font: bold 13px/1.3 "Courier New", monospace; }
+                h1 { font-size: 20px; text-align: center; margin: 0 0 2px; }
+                .c { text-align: center; } .mesa { font-size: 26px; text-align: center; margin: 4px 0; }
+                hr { border: 0; border-top: 2px dashed #000; margin: 6px 0; }
+                .it { font-size: 16px; margin: 4px 0; } .anu { font-size: 15px; text-align: center; margin: 6px 0 2px; }
+            </style></head><body>
+                <h1>${titulo}</h1>
+                <div class="c">${escaparHTML(d.tipo || '')}</div>
+                <div class="mesa">${escaparHTML((d.mesa || '').toUpperCase())}</div>
+                <div class="c">${escaparHTML(d.hora || '')} · ${escaparHTML(d.mozo || '')}</div>
+                <hr>
+                ${(d.nuevos && d.nuevos.length) ? lineas(d.nuevos) : ''}
+                ${(d.anulados && d.anulados.length) ? `<hr><div class="anu">*** ANULAR ***</div>${lineas(d.anulados)}` : ''}
+                <hr><div class="c">- - - - -</div>
+            </body></html>`;
+        }
+
+        // Imprime un HTML en un marco oculto (no mezcla estilos con la pantalla)
+        function imprimirHTMLenIframe(html) {
+            return new Promise(resolve => {
+                const f = document.createElement('iframe');
+                f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+                document.body.appendChild(f);
+                const doc = f.contentDocument;
+                doc.open(); doc.write(html); doc.close();
+                let listo = false;
+                const limpiar = () => {
+                    if (listo) return; listo = true;
+                    setTimeout(() => { f.remove(); resolve(); }, 500);
+                };
+                try { f.contentWindow.addEventListener('afterprint', limpiar); } catch (e) {}
+                window.addEventListener('afterprint', limpiar, { once: true });
+                setTimeout(() => {
+                    try { f.contentWindow.focus(); f.contentWindow.print(); }
+                    catch (error) { console.error('Error al imprimir:', error); limpiar(); }
+                }, 250);
+                setTimeout(limpiar, 30000);
+            });
+        }
+
+        // Los tickets se imprimen de uno en uno
+        let cadenaImpresion = Promise.resolve();
+        function imprimirTicket(area, d) {
+            const html = htmlTicket(area, d);
+            cadenaImpresion = cadenaImpresion.then(() => imprimirHTMLenIframe(html)).catch(error => console.error(error));
+            return cadenaImpresion;
+        }
+
+        // Solo un dispositivo imprime cada trabajo: el primero que lo marca como impreso
+        async function reclamarYImprimir(row) {
+            if (!sb || !row) return;
+            const { data, error } = await sb.from('impresiones').update({ impreso: true }).eq('id', row.id).eq('impreso', false).select();
+            if (error) { console.error('Error al reclamar impresión:', error.message || error); return; }
+            if (!data || !data.length) return;
+            await imprimirTicket(row.area, row.data);
+        }
+        let procesandoPendientes = false;
+        async function procesarPendientes() {
+            const area = areaDelRol();
+            if (!area || !autoImprimir || !sb || procesandoPendientes) return;
+            procesandoPendientes = true;
+            try { await revisarPendientes(area); } finally { procesandoPendientes = false; }
+        }
+        async function revisarPendientes(area) {
+            const desde = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
+            const { data, error } = await sb.from('impresiones').select('id,area,data,impreso')
+                .eq('area', area).eq('impreso', false).gte('created_at', desde).order('id', { ascending: true });
+            if (error) { console.error('Error al leer impresiones:', error.message || error); return; }
+            for (const row of (data || [])) await reclamarYImprimir(row);
+        }
+        setInterval(() => { if (autoImprimir) procesarPendientes(); }, 10000);
+        function limpiarImpresionesViejas() {
+            if (!sb) return;
+            const ayer = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+            sb.from('impresiones').delete().lt('created_at', ayer).then(() => {}, () => {});
+        }
+
+        function actualizarBotonAuto() {
+            const b = document.getElementById('btn-autoprint');
+            if (!b) return;
+            b.innerText = autoImprimir ? '🖨️ Auto: ON' : '🖨️ Auto: OFF';
+            b.style.background = autoImprimir ? '#16a34a' : 'rgba(0,0,0,.25)';
+        }
+        function toggleAutoImprimir() {
+            autoImprimir = !autoImprimir;
+            try { localStorage.setItem('casero_autoprint', autoImprimir ? '1' : '0'); } catch (e) {}
+            actualizarBotonAuto();
+            if (autoImprimir) procesarPendientes();
+        }
+        function imprimirPrueba() {
+            const area = areaDelRol() || 'cocina';
+            imprimirTicket(area, { mesa: 'Mesa de prueba', mozo: 'Prueba', hora: horaCorta(), tipo: 'PRUEBA DE IMPRESORA', nuevos: [{ nombre: 'Plato de ejemplo', cant: 1 }], anulados: [] });
+        }
+
+        // Reimprimir en esta pantalla (cocina) la comanda completa de una mesa, sin bebidas
+        function imprimirComandaCocina(mesa) {
+            const ped = obtenerPedidosActivos().find(p => p.mesa === mesa);
+            if (!ped) return;
+            const items = (ped.items || []).filter(i => !esBebida(i)).map(i => ({ nombre: i.nombre, cant: i.cant }));
+            if (!items.length) { alert('Esta mesa no tiene platos para cocina.'); return; }
+            imprimirTicket('cocina', { mesa, mozo: ped.atencion || '', hora: horaCorta(), tipo: 'REIMPRESIÓN', nuevos: items, anulados: [] });
+        }
+        // Desde caja: manda otra vez la comanda a la impresora de cocina
+        function reenviarACocina(mesa) {
+            const ped = obtenerPedidosActivos().find(p => p.mesa === mesa);
+            if (!ped) return;
+            const items = (ped.items || []).filter(i => !esBebida(i)).map(i => ({ nombre: i.nombre, cant: i.cant }));
+            if (!items.length) { alert('Esta mesa no tiene platos para cocina.'); return; }
+            encolar({ t: 'impresiones', pk: 'id', del: [], up: [{ id: Date.now() * 10 + 1, area: 'cocina', impreso: false,
+                data: { mesa, mozo: ped.atencion || '', hora: horaCorta(), tipo: 'REIMPRESIÓN', nuevos: items, anulados: [] } }] });
+            alert('🍳 Comanda reenviada a cocina.');
+        }
+
         async function iniciarApp() {
             mostrarAvisoConexion('Conectando con la base de datos…');
             if (!sb) {
@@ -1556,6 +1854,10 @@
                 ok = await cargarTodo();
             }
             ocultarAvisoConexion();
+            let rol = rolGuardado();
+            if (!rol) rol = await pedirLogin();
+            aplicarRol(rol);
+            await cargarCierres();
             try {
                 const estadoGuardado = leerLocal('casero_caja_abierta');
                 if (estadoGuardado !== null) cajaAbierta = estadoGuardado === 'true';
@@ -1567,9 +1869,11 @@
             renderTablaCobros();
             renderMesas();
             renderCocina();
-            actualizarCajaView();
+            if (necesitaCierres()) actualizarCajaView();
+            mostrarSeccion(ROLES[rol].inicio);
             appIniciada = true;
             suscribirTiempoReal();
+            if (areaDelRol()) { limpiarImpresionesViejas(); procesarPendientes(); }
         }
         iniciarApp();
     </script>
